@@ -115,9 +115,9 @@ class MediaSession extends BaseAudioHandler with QueueHandler, SeekHandler {
       queueIndex: player.queue.index < 0 ? null : player.queue.index,
       shuffleMode: player.queue.shuffle ? AudioServiceShuffleMode.all : AudioServiceShuffleMode.none,
       repeatMode: switch (player.queue.repeat) {
-        RepeatMode.off => AudioServiceRepeatMode.none,
-        RepeatMode.all => AudioServiceRepeatMode.all,
-        RepeatMode.one => AudioServiceRepeatMode.one,
+        Repeat.off => AudioServiceRepeatMode.none,
+        Repeat.all => AudioServiceRepeatMode.all,
+        Repeat.one => AudioServiceRepeatMode.one,
       },
     ));
   }
@@ -166,9 +166,9 @@ class MediaSession extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   @override
   Future<void> setRepeatMode(AudioServiceRepeatMode repeatMode) async => player.setRepeat(switch (repeatMode) {
-        AudioServiceRepeatMode.none => RepeatMode.off,
-        AudioServiceRepeatMode.one => RepeatMode.one,
-        _ => RepeatMode.all,
+        AudioServiceRepeatMode.none => Repeat.off,
+        AudioServiceRepeatMode.one => Repeat.one,
+        _ => Repeat.all,
       });
 
   @override

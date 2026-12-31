@@ -7,6 +7,9 @@
 #include <memory>
 #include <string>
 
+// Nom de la fenêtre pour Windows, unique à 4music.
+constexpr const wchar_t kWindowClassName[] = L"FOURMUSIC_WINDOW";
+
 // A class abstraction for a high DPI-aware Win32 Window. Intended to be
 // inherited from by classes that wish to specialize with custom
 // rendering and input handling

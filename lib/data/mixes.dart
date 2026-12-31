@@ -59,7 +59,7 @@ List<Track> _spread(List<Track> list) {
 }
 
 Set<String> _artistKeys(Track t) => t.artist == null ? const {} : {for (final a in allArtists(t.artist!)) fold(a)};
-Set<String> _genreKeys(Track t) => t.genre == null ? const {} : {for (final g in t.genre!.split(RegExp(r'[;,/]'))) fold(g)}..remove('');
+Set<String> _genreKeys(Track t) => {for (final g in (t.genre ?? '').split(RegExp(r'[;,/]'))) if (fold(g) case final k when k.isNotEmpty) k};
 
 /// Morceaux proches de [seeds], pour continuer après la file.
 List<Track> similar(Library library, List<Track> seeds, {required Set<String> except, int count = 20, math.Random? random, int? now}) {
@@ -78,14 +78,30 @@ List<Track> similar(Library library, List<Track> seeds, {required Set<String> ex
   return _draw([for (final t in library.tracks) if (!except.contains(t.id)) t], count, r, closeness);
 }
 
+final _drawn = Expando<({int date, int amount, List<Mix> mixes})>();
+
 /// Mix du jour. Ils changent chaque jour, mais restent les mêmes toute la
-/// journée.
+/// journée, même quand une écoute ou un cœur change les goûts.
 List<Mix> dailyMixes(Library library, {DateTime? today}) {
-  final day = today ?? DateTime.now();
+  final day = today ?? DateTime.now(), date = day.year * 10000 + day.month * 100 + day.day;
+  final kept = _drawn[library], amount = library.tracks.length;
+  if (kept != null && kept.date == date && kept.amount == amount) {
+    // Mêmes morceaux, avec leurs infos à jour.
+    return [
+      for (final m in kept.mixes)
+        if (library.pick(m.tracks.map((t) => t.id)) case final tracks when tracks.isNotEmpty) Mix(m.id, m.title, m.subtitle, tracks),
+    ];
+  }
+  final mixes = _mixes(library, day, date);
+  _drawn[library] = (date: date, amount: amount, mixes: mixes);
+  return mixes;
+}
+
+List<Mix> _mixes(Library library, DateTime day, int date) {
   final now = day.millisecondsSinceEpoch;
   final all = library.tracks;
   if (all.length < 8) return const [];
-  math.Random seeded(String name) => math.Random(Object.hash(day.year, day.month, day.day, name.codeUnits.fold<int>(7, (h, c) => (h * 31 + c) & 0x3fffffff)));
+  math.Random seeded(String name) => math.Random(name.codeUnits.fold<int>(date & 0xffffff, (h, c) => (h * 31 + c) & 0x3fffffff));
   final out = <Mix>[
     Mix('jour', 'Mix du jour', 'Un peu de tout', _draw(all, 40, seeded('jour'), (t) => _taste(t, now))),
   ];

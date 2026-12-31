@@ -6,7 +6,6 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -191,7 +190,7 @@ class Importer extends ChangeNotifier {
       return;
     }
     item.trackId = got.hash;
-    final lrc = item.lyrics == null ? null : await _text(item.lyrics!);
+    final lrc = item.lyrics == null ? null : await readText(item.lyrics!);
     final known = library.track(got.hash);
     if (known != null) {
       final file = library.audioFile(known);
@@ -225,21 +224,20 @@ class Importer extends ChangeNotifier {
     await temp.rename(target.path);
   }
 
-  Future<String> _text(Incoming f) async {
-    final Uint8List data;
-    if (f.path != null) {
-      data = await File(f.path!).readAsBytes();
-    } else {
-      final temp = File(p.join(library.paths.temp.path, 'paroles-${_serial++}'));
-      await copyUri!(f.uri!, temp.path);
-      data = await temp.readAsBytes();
-      await temp.delete();
-    }
-    return decodeText(data);
+  /// Contenu d'un petit fichier choisi : image ou paroles.
+  Future<Uint8List> readBytes(Incoming f) async {
+    if (f.path != null) return File(f.path!).readAsBytes();
+    final temp = File(p.join(library.paths.temp.path, 'lecture-${_serial++}'));
+    await copyUri!(f.uri!, temp.path);
+    final data = await temp.readAsBytes();
+    await temp.delete();
+    return data;
   }
 
+  Future<String> readText(Incoming f) async => decodeText(await readBytes(f));
+
   Future<void> _attach(ImportItem item, File temp) async {
-    final text = await _text(item.source);
+    final text = await readText(item.source);
     final lyrics = parseLyrics(text);
     if (lyrics.isEmpty) {
       item.state = ItemState.failed;

@@ -3,7 +3,7 @@ library;
 
 import 'dart:math' as math;
 
-enum RepeatMode { off, all, one }
+enum Repeat { off, all, one }
 
 /// Une place dans la file. Le même morceau peut y être plusieurs fois.
 class QueueItem {
@@ -36,7 +36,7 @@ class PlayQueue {
   int _index = -1;
   int _nextKey = 1;
   bool _shuffle = false;
-  RepeatMode repeat = RepeatMode.off;
+  Repeat repeat = Repeat.off;
 
   /// D'où vient la lecture : « Rivages », « Favoris »…
   String? origin;
@@ -209,7 +209,7 @@ class PlayQueue {
 
   /// Morceau qui suivra tout seul, ou `null` à la fin.
   QueueItem? get automaticNext {
-    if (repeat == RepeatMode.one) return current;
+    if (repeat == Repeat.one) return current;
     return manualNext;
   }
 
@@ -217,13 +217,13 @@ class PlayQueue {
   QueueItem? get manualNext {
     if (_items.isEmpty) return null;
     if (_index + 1 < _items.length) return _items[_index + 1];
-    return repeat == RepeatMode.off ? null : _items.first;
+    return repeat == Repeat.off ? null : _items.first;
   }
 
   QueueItem? get previous {
     if (_items.isEmpty) return null;
     if (_index > 0) return _items[_index - 1];
-    return repeat == RepeatMode.all ? _items.last : null;
+    return repeat == Repeat.all ? _items.last : null;
   }
 
   /// Avance d'un morceau. Rend faux à la fin de la file.
@@ -262,7 +262,7 @@ class PlayQueue {
     _natural = [for (final k in json['natural']! as List) if (keys.contains(k)) k as int];
     _nextKey = keys.fold(0, math.max) + 1;
     _shuffle = json['shuffle'] == true;
-    repeat = RepeatMode.values.asNameMap()[json['repeat']] ?? RepeatMode.off;
+    repeat = Repeat.values.asNameMap()[json['repeat']] ?? Repeat.off;
     origin = json['origin'] as String?;
     final i = now == null ? -1 : _items.indexWhere((e) => e.key == now.key);
     _index = i >= 0 ? i : (_items.isEmpty ? -1 : math.min(math.max(at, 0), _items.length - 1));

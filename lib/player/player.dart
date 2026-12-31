@@ -139,17 +139,22 @@ class Player extends ChangeNotifier {
     _changed();
   }
 
+  void shuffleUpcoming() {
+    queue.shuffleUpcoming();
+    _changed();
+  }
+
   void toggleShuffle() {
     queue.shuffle = !queue.shuffle;
     _changed();
   }
 
   void cycleRepeat() {
-    queue.repeat = RepeatMode.values[(queue.repeat.index + 1) % RepeatMode.values.length];
+    queue.repeat = Repeat.values[(queue.repeat.index + 1) % Repeat.values.length];
     _changed();
   }
 
-  void setRepeat(RepeatMode mode) {
+  void setRepeat(Repeat mode) {
     queue.repeat = mode;
     _changed();
   }
@@ -287,8 +292,8 @@ class Player extends ChangeNotifier {
 
   /// Prolonge la file avec des morceaux proches quand on arrive au bout.
   void _extend() {
-    if (!prefs.endless || queue.repeat != RepeatMode.off || queue.current == null) {
-      if (!prefs.endless || queue.repeat != RepeatMode.off) queue.dropSuggestions();
+    if (!prefs.endless || queue.repeat != Repeat.off || queue.current == null) {
+      if (!prefs.endless || queue.repeat != Repeat.off) queue.dropSuggestions();
       return;
     }
     if (queue.upcoming.length > 1) return;

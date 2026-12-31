@@ -1,0 +1,84 @@
+/// Tout ce que les écrans utilisent, réuni au démarrage.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
+import '../core/paths.dart';
+import '../data/database.dart';
+import '../data/library.dart';
+import '../data/prefs.dart';
+import '../import/importer.dart';
+import '../platform/android.dart';
+import '../player/engine.dart';
+import '../player/media_session.dart';
+import '../player/player.dart';
+
+class Services {
+  Services._(this.paths, this.db, this.library, this.prefs, this.player, this.importer, this.version, this.build);
+
+  final AppPaths paths;
+  final AppDatabase db;
+  final Library library;
+  final Prefs prefs;
+  final Player player;
+  final Importer importer;
+
+  /// « 1.0.0 » et le numéro qui augmente à chaque version.
+  final String version;
+  final int build;
+
+  /// [base], [engine] et [session] ne sont donnés que par les essais.
+  static Future<Services> open({AppPaths? paths, AppDatabase? base, AudioEngine? engine, bool session = true}) async {
+    final where = paths ?? await AppPaths.open();
+    where.clearTemp();
+    final db = base ?? AppDatabase.file(where.database);
+    final library = await Library.open(db, where);
+    final prefs = Prefs(db);
+    await prefs.load();
+    final player = Player(library, prefs, engine ?? JustAudioEngine());
+    final importer = Importer(library, copyUri: AndroidBridge.copy);
+    var version = '1.0.0', build = 1;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      version = info.version;
+      build = int.tryParse(info.buildNumber) ?? 1;
+    } on Object {
+      // Sans importance hors d'une vraie appli installée.
+    }
+    final all = Services._(where, db, library, prefs, player, importer, version, build);
+    await player.restore();
+    if (session) {
+      try {
+        await MediaSession.start(player);
+      } on Object catch (e) {
+        debugPrint('Commandes du système indisponibles : $e');
+      }
+    }
+    unawaited(library.cleanTrash());
+    return all;
+  }
+
+  Future<void> close() async {
+    await player.dispose();
+    await db.close();
+  }
+}
+
+class AppScope extends InheritedWidget {
+  const AppScope({super.key, required this.services, required super.child});
+
+  final Services services;
+
+  @override
+  bool updateShouldNotify(AppScope old) => old.services != services;
+}
+
+extension ServicesOf on BuildContext {
+  Services get app => getInheritedWidgetOfExactType<AppScope>()!.services;
+  Library get library => app.library;
+  Player get player => app.player;
+  Prefs get prefs => app.prefs;
+}

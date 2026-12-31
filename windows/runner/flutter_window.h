@@ -2,32 +2,60 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "win32_window.h"
 
-// A window that does nothing but host a Flutter view.
+// Fenêtre de l'appli. Elle demande à l'appli avant de se fermer, sait se
+// cacher près de l'horloge, et reçoit les fichiers ouverts depuis Windows.
 class FlutterWindow : public Win32Window {
  public:
-  // Creates a new FlutterWindow hosting a Flutter view running |project|.
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
 
+  // Passe la main à une fenêtre déjà ouverte. Rend faux s'il n'y en a pas.
+  static bool HandOver(const std::vector<std::string>& arguments);
+
  protected:
-  // Win32Window:
   bool OnCreate() override;
   void OnDestroy() override;
   LRESULT MessageHandler(HWND window, UINT const message, WPARAM const wparam,
                          LPARAM const lparam) noexcept override;
 
  private:
-  // The project to run.
-  flutter::DartProject project_;
+  using Value = flutter::EncodableValue;
 
-  // The Flutter instance hosted by this window.
+  void HandleCall(const flutter::MethodCall<Value>& call,
+                  std::unique_ptr<flutter::MethodResult<Value>> result);
+  void Send(const std::string& method, Value argument = Value());
+
+  // Position et taille, dans les unités de l'écran.
+  Value Placement();
+  void Place(const flutter::EncodableMap& spot);
+  void Reveal();
+  void ColorTitleBar();
+
+  void AddTray();
+  void RemoveTray();
+  void ShowTrayMenu();
+
+  flutter::DartProject project_;
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+  std::unique_ptr<flutter::MethodChannel<Value>> channel_;
+
+  bool maximized_ = false;
+  bool in_tray_ = false;
+  bool playing_ = false;
+  std::wstring tip_ = L"4music";
+  UINT taskbar_created_ = 0;
+  // Moment d'une demande de fermeture restée sans réponse, ou 0.
+  ULONGLONG asked_ = 0;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

@@ -24,13 +24,13 @@ void main() {
     });
 
     test('répéter tout, répéter un', () {
-      final q = queue()..repeat = RepeatMode.all;
+      final q = queue()..repeat = Repeat.all;
       q.jumpTo(q.items.last.key);
       expect(q.advance(automatic: true), isTrue);
       expect(q.current!.trackId, 'a');
       expect(q.back(), isTrue);
       expect(q.current!.trackId, 'd');
-      q.repeat = RepeatMode.one;
+      q.repeat = Repeat.one;
       expect(q.automaticNext!.key, q.current!.key);
       expect(q.manualNext!.trackId, 'a');
     });
@@ -92,14 +92,14 @@ void main() {
 
     test('enregistrée puis rétablie, sans les morceaux disparus', () {
       final q = queue()
-        ..repeat = RepeatMode.all
+        ..repeat = Repeat.all
         ..origin = 'Rivages';
       q.addNext(['x']);
       final saved = jsonDecode(jsonEncode(q.toJson())) as Map<String, Object?>;
       final again = PlayQueue()..restore(saved, (id) => id != 'c');
       expect(ids(again.items), ['a', 'b', 'x', 'd']);
       expect(again.current!.trackId, 'b');
-      expect(again.repeat, RepeatMode.all);
+      expect(again.repeat, Repeat.all);
       expect(again.origin, 'Rivages');
       again.addNext(['y']);
       expect({for (final i in again.items) i.key}.length, 5);
