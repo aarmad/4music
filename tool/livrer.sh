@@ -15,6 +15,8 @@ mkdir -p livraison
 "$FLUTTER" build apk --release --target-platform android-arm,android-arm64
 cp build/app/outputs/flutter-apk/app-release.apk "livraison/4music-$version.apk"
 
+# Rien d'une ancienne version ne doit rester dans l'installateur.
+rm -rf build/windows/x64/runner/Release
 "$FLUTTER" build windows --release
 MSYS_NO_PATHCONV=1 "$ISCC" /Q "/DVersion=$version" installer/4music.iss
 

@@ -2,7 +2,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -12,7 +11,6 @@ import '../core/text.dart';
 import '../data/database.dart';
 import '../data/library.dart';
 import '../data/prefs.dart';
-import '../platform/android.dart';
 import '../platform/links.dart';
 import '../update/updater.dart';
 import 'add_page.dart';
@@ -67,12 +65,6 @@ class UpdateCard extends StatelessWidget {
 
   Future<void> _install(BuildContext context) async {
     final updater = context.app.updater;
-    if (Platform.isAndroid && !await AndroidBridge.canInstall()) {
-      if (!context.mounted) return;
-      final ok = await confirm(context, title: 'Autoriser 4music ?', text: "Android demande une fois si 4music peut installer ses propres mises à jour. Active l'option, puis reviens ici.", yes: 'Ouvrir');
-      if (ok) await AndroidBridge.askInstall();
-      return;
-    }
     await updater.apply();
     if (context.mounted && updater.error != null) Toast.show(context, updater.error!);
   }
@@ -278,6 +270,7 @@ class _KeysPageState extends State<KeysPage> {
 
   Widget _field(String name, TextEditingController text, String page, {required bool refused}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         LabeledField(name, text, secret: true),
+        const SizedBox(height: 8),
         Row(children: [
           Expanded(child: refused ? Padding(padding: const EdgeInsets.only(left: 16), child: Text('Clé refusée', style: Da.text.copyWith(color: Da.alert))) : const SizedBox.shrink()),
           SoftButton('Obtenir', grow: false, onTap: () => unawaited(openPage(page))),
@@ -297,7 +290,7 @@ class _KeysPageState extends State<KeysPage> {
               Text('Deux clés gratuites, à créer sur acoustid.org.', style: Da.text.copyWith(color: Da.w84)),
               const SizedBox(height: 14),
               _field("Clé de l'appli", _app, 'https://acoustid.org/new-application', refused: refused == 'appli'),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               _field('Clé personnelle', _user, 'https://acoustid.org/api-key', refused: refused == 'compte'),
             ]),
           ),

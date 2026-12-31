@@ -267,6 +267,10 @@ void main() {
     openSheet<void>(t.context, const SettingsPage());
     await t.shot('reglages');
     await t.close();
+    await t.app.prefs.set('acoustid_refus', 'appli');
+    openSheet<void>(t.context, const KeysPage());
+    await t.shot('cles');
+    await t.close();
   });
 
   tour('telephone-vide', const Size(360, 640), 2, empty: true, (t) async {

@@ -46,6 +46,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   final List<StreamSubscription<Object?>> _watch = [];
   bool _over = false;
   AppLifecycleListener? _life;
+  Timer? _away;
 
   static final bool _desktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
@@ -64,7 +65,13 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
           if (mounted) receiveFiles(context, files);
         }));
       }));
-      _life = AppLifecycleListener(onHide: _hidden, onResume: _app.worker.wake);
+      _life = AppLifecycleListener(
+        onHide: () => _away = Timer(const Duration(seconds: 5), _hidden),
+        onResume: () {
+          _away?.cancel();
+          _app.worker.wake();
+        },
+      );
     }
   }
 
@@ -72,13 +79,14 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   /// Android ferme alors l'appli, et la suivante s'ouvre à jour.
   Future<void> _hidden() async {
     final updater = _app.updater;
-    if (!updater.ready || !_app.prefs.autoUpdate || _app.player.playing || _app.importer.left > 0) return;
-    if (await AndroidBridge.canInstall() && await AndroidBridge.alone() && !_app.player.playing) await updater.apply();
+    bool free() => mounted && updater.ready && _app.prefs.autoUpdate && !_app.player.playing && _app.importer.left == 0 && !AndroidBridge.choosing;
+    if (free() && await AndroidBridge.alone() && free()) await updater.apply(relaunch: false);
   }
 
   @override
   void dispose() {
     _life?.dispose();
+    _away?.cancel();
     if (_desktop) HardwareKeyboard.instance.removeHandler(_key);
     for (final s in _watch) {
       unawaited(s.cancel());

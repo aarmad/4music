@@ -7,7 +7,7 @@ import 'match.dart';
 /// Une parution d'un enregistrement : l'album, le single ou la compilation où
 /// il se trouve.
 class Edition {
-  const Edition({required this.id, required this.title, this.group, this.artist, this.type, this.others = const [], this.status, this.date, this.trackNo, this.discNo});
+  const Edition({required this.id, required this.title, this.group, this.artist, this.type, this.others = const [], this.status, this.date, this.trackNo, this.discNo, this.trackTitle});
 
   final String id, title;
 
@@ -17,6 +17,9 @@ class Edition {
   final List<String> others;
   final int? trackNo, discNo;
 
+  /// Titre du morceau tel qu'il est écrit sur cet album.
+  final String? trackTitle;
+
   int? get year => int.tryParse((date ?? '').split('-').first);
 
   static Edition? read(Object? json) {
@@ -24,11 +27,13 @@ class Edition {
     final id = json['id'], title = json['title'], group = json['release-group'];
     if (id is! String || title is! String) return null;
     int? track, disc;
+    String? name;
     for (final m in _list(json['media'])) {
       final tracks = _list(m['tracks'] ?? m['track']);
       if (tracks.isEmpty) continue;
       disc = _int(m['position']);
       track = _int(tracks.first['position']) ?? _int(tracks.first['number']) ?? (_int(m['track-offset']) ?? 0) + 1;
+      name = clean('${tracks.first['title'] ?? ''}');
       break;
     }
     return Edition(
@@ -42,6 +47,7 @@ class Edition {
       date: clean(json['date'] as String?),
       trackNo: track,
       discNo: disc,
+      trackTitle: name,
     );
   }
 
@@ -49,7 +55,7 @@ class Edition {
         'id': id, 'title': title, 'release-group': {'id': group, 'primary-type': type, 'secondary-types': others}, //
         if (artist != null) 'artist-credit': [{'name': artist}],
         'status': status, 'date': date,
-        if (trackNo != null) 'media': [{'position': discNo, 'tracks': [{'position': trackNo}]}],
+        if (trackNo != null) 'media': [{'position': discNo, 'tracks': [{'position': trackNo, 'title': ?trackTitle}]}],
       };
 
   /// Un album officiel et ancien passe avant une compilation ou un pirate.

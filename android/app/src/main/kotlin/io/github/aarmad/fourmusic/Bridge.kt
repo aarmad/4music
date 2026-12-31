@@ -16,7 +16,6 @@ import android.os.Parcelable
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
-import android.provider.Settings
 import android.system.ErrnoException
 import android.system.OsConstants
 import io.flutter.embedding.engine.FlutterEngine
@@ -101,26 +100,17 @@ object Bridge : MethodChannel.MethodCallHandler {
                 result.success(null)
             }
             "toBackground" -> result.success(activity?.moveTaskToBack(true) ?: false)
-            "canInstall" -> result.success(
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.O || app.packageManager.canRequestPackageInstalls(),
-            )
-            // La première mise à jour demande un accord, les suivantes non.
+            // Depuis Android 12, une appli autorisée se remplace sans rien demander.
             "alone" -> result.success(
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName == app.packageName,
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && app.packageManager.canRequestPackageInstalls(),
             )
             "metered" -> result.success(
                 (app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered,
             )
-            "askInstall" -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    activity?.startActivity(
-                        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}")),
-                    )
-                }
-                result.success(null)
+            "install" -> {
+                val file = File(call.argument<String>("path")!!)
+                if (call.argument<Boolean>("ask") == true) show(file, result) else install(file, result)
             }
-            "install" -> install(File(call.argument<String>("path")!!), result)
             else -> result.notImplemented()
         }
     }
@@ -272,7 +262,24 @@ object Bridge : MethodChannel.MethodCallHandler {
 
     // --- Mise à jour --------------------------------------------------------------
 
-    /** Donne l'APK à Android, qui vérifie lui-même que la signature est la nôtre. */
+    /**
+     * Ouvre l'écran d'installation d'Android : il demande son autorisation la
+     * première fois, et propose de rouvrir l'appli à la fin.
+     */
+    private fun show(file: File, result: MethodChannel.Result) {
+        try {
+            activity!!.startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(Uri.parse("content://${app.packageName}.maj/${file.name}"), UpdateProvider.APK)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            result.success(null)
+        } catch (e: Exception) {
+            result.error("install", e.message, null)
+        }
+    }
+
+    /** Remplace l'appli sans rien montrer. Android vérifie que la signature est la nôtre. */
     private fun install(file: File, result: MethodChannel.Result) = work.execute {
         try {
             val installer = app.packageManager.packageInstaller

@@ -71,6 +71,11 @@
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />
+        <provider
+            android:name=".UpdateProvider"
+            android:authorities="${applicationId}.maj"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <meta-data
             android:name="com.google.android.gms.car.application"

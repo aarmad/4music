@@ -28,12 +28,24 @@ abstract final class AndroidBridge {
     return _shared.stream;
   }
 
-  static Future<List<Incoming>> pickFiles() async => _files(await _channel.invokeMethod<List<Object?>>('pickFiles'));
+  /// Vrai pendant qu'un choix de fichiers couvre l'appli.
+  static bool choosing = false;
+
+  static Future<List<Incoming>> _pick(String method, [Object? args]) async {
+    choosing = true;
+    try {
+      return _files(await _channel.invokeMethod<List<Object?>>(method, args));
+    } finally {
+      choosing = false;
+    }
+  }
+
+  static Future<List<Incoming>> pickFiles() => _pick('pickFiles');
 
   /// Un seul fichier du genre voulu, par exemple `image/*`.
-  static Future<Incoming?> pickOne(String type) async => _files(await _channel.invokeMethod<List<Object?>>('pickOne', {'type': type})).firstOrNull;
+  static Future<Incoming?> pickOne(String type) async => (await _pick('pickOne', {'type': type})).firstOrNull;
 
-  static Future<List<Incoming>> pickFolder() async => _files(await _channel.invokeMethod<List<Object?>>('pickFolder'));
+  static Future<List<Incoming>> pickFolder() => _pick('pickFolder');
 
   /// Copie un fichier choisi et rend son empreinte SHA-256.
   static Future<String> copy(String uri, String target) async {
@@ -49,15 +61,13 @@ abstract final class AndroidBridge {
 
   // --- Mise à jour ---
 
-  static Future<bool> canInstall() async => await _channel.invokeMethod<bool>('canInstall') ?? false;
-  static Future<void> askInstall() => _channel.invokeMethod('askInstall');
-
   /// Vrai si Android laisse l'appli se remplacer sans rien demander.
   static Future<bool> alone() async => await _channel.invokeMethod<bool>('alone') ?? false;
 
   /// Vrai sur une connexion payante au volume, comme la 4G.
   static Future<bool> metered() async => await _channel.invokeMethod<bool>('metered') ?? false;
 
-  /// Lance l'installation d'un APK déjà vérifié.
-  static Future<void> install(String path) => _channel.invokeMethod('install', {'path': path});
+  /// Installe un APK déjà vérifié : avec l'écran d'Android si [ask], qui propose
+  /// ensuite de rouvrir l'appli, sinon sans rien montrer.
+  static Future<void> install(String path, {required bool ask}) => _channel.invokeMethod('install', {'path': path, 'ask': ask});
 }

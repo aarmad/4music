@@ -10,6 +10,7 @@ import 'package:fourmusic/data/prefs.dart';
 import 'package:fourmusic/import/importer.dart';
 import 'package:fourmusic/import/tags.dart';
 import 'package:fourmusic/infos/analyse.dart';
+import 'package:fourmusic/infos/finder.dart';
 import 'package:fourmusic/infos/match.dart';
 import 'package:fourmusic/infos/musicbrainz.dart';
 import 'package:fourmusic/infos/web.dart';
@@ -139,6 +140,25 @@ void main() {
       expect(titleLikeness('Encre', 'Buvard'), lessThan(.5));
       expect(recordingKinds('Encre (Live)'), {'live'});
       expect(recordingKinds('Encre'), isEmpty);
+    });
+    test('le titre affiché perd « (album version) », rien de plus', () {
+      expect(tidyTitle('Encre (album version)'), 'Encre');
+      expect(tidyTitle('Encre [Explicit]'), 'Encre');
+      expect(tidyTitle('Encre - Original Mix'), 'Encre');
+      expect(tidyTitle('Encre (Live)'), 'Encre (Live)');
+      expect(tidyTitle('Encre (Radio Edit)'), 'Encre (Radio Edit)');
+      expect(tidyTitle('(Explicit)'), '(Explicit)');
+    });
+    test("le titre écrit sur l'album est préféré, s'il désigne le même morceau", () {
+      Edition on(String track) => Edition.read({
+            'id': 'a', 'title': 'Plume', //
+            'media': [{'position': 1, 'track': [{'number': '3', 'title': track}]}],
+          })!;
+      const heard = Recording(id: 'r', title: 'Encre (album version)', artist: 'Nora Vell');
+      expect(Found(heard, on('Encré'), sure: true).title, 'Encré');
+      expect(Found(heard, on('インク'), sure: true).title, 'Encre');
+      final again = Edition.read(on('Encré').toJson())!;
+      expect((again.trackTitle, again.trackNo), ('Encré', 3));
     });
     test('artistes', () {
       expect(artistLikeness('Nora Vell feat. Duo Pastel', 'Nora Vell'), greaterThan(.9));

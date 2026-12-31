@@ -38,8 +38,14 @@ class Found {
   /// Faux quand la ressemblance laisse un doute : le morceau est « à vérifier ».
   final bool sure;
 
+  /// Le titre écrit sur l'album, plus soigné que celui de l'enregistrement.
+  String get title {
+    final written = edition?.trackTitle;
+    return tidyTitle(written != null && titleLikeness(written, recording.title) >= .9 ? written : recording.title);
+  }
+
   Map<String, String?> get facts => {
-        Field.title: recording.title,
+        Field.title: title,
         Field.artist: clean(recording.artist),
         Field.genre: recording.genre,
         Field.recording: recording.id,

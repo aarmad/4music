@@ -60,7 +60,7 @@ class Services {
       version: version,
       build: build,
       system: Platform.isAndroid ? 'android' : (Desktop.installed ? 'windows' : 'autre'),
-      install: Platform.isAndroid ? (file, {required relaunch}) => AndroidBridge.install(file.path) : Desktop.update,
+      install: Platform.isAndroid ? (file, {required relaunch}) => AndroidBridge.install(file.path, ask: relaunch) : Desktop.update,
       metered: Platform.isAndroid ? AndroidBridge.metered : null,
     );
     final worker = Worker(library, prefs, Web(version));

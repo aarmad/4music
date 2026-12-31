@@ -25,6 +25,17 @@ String plainTitle(String title) {
   return t.isEmpty ? title : t;
 }
 
+final _noise = RegExp(
+  r'\s*(?:[\(\[]\s*(?:(?:original )?(?:album|lp) version|version album|original (?:mix|version)|explicit|clean)\s*[\)\]]|\s-\s+(?:album version|original mix))\s*$',
+  caseSensitive: false,
+);
+
+/// Titre à afficher : sans « (album version) », qui n'apprend rien.
+String tidyTitle(String title) {
+  final t = title.replaceFirst(_noise, '').trim();
+  return t.isEmpty ? title : t;
+}
+
 /// Ressemblance de deux textes, de 0 à 1.
 double likeness(String a, String b) {
   final x = fold(a), y = fold(b);
