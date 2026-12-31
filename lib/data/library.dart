@@ -331,7 +331,7 @@ class Library extends ChangeNotifier {
         final list = sorted(g.value, TrackSort.album);
         final first = list.first;
         final artist = merge && g.key == 'divers artistes' ? 'Divers artistes' : first.albumArtist ?? mainArtist(first.by);
-        final album = Album(key: '${e.key}|${g.key}', title: first.album!, artist: artist, tracks: list);
+        final album = Album(key: '${e.key}|${g.key}', title: _usual(list.map((t) => t.album!)), artist: artist, tracks: list);
         out.add(album);
         for (final t in list) {
           _albumOf[t.id] = album;
@@ -340,6 +340,15 @@ class Library extends ChangeNotifier {
     }
     final keys = {for (final a in out) a: sortKey(a.title)};
     return out..sort((a, b) => keys[a]!.compareTo(keys[b]!));
+  }
+
+  /// Écriture la plus courante d'un même nom.
+  static String _usual(Iterable<String> names) {
+    final n = <String, int>{};
+    for (final name in names) {
+      n[name] = (n[name] ?? 0) + 1;
+    }
+    return n.entries.reduce((a, b) => b.value > a.value || (b.value == a.value && b.key.compareTo(a.key) < 0) ? b : a).key;
   }
 
   List<Artist> get artists => _artists ??= _groupArtists();
@@ -353,20 +362,20 @@ class Library extends ChangeNotifier {
   }
 
   List<Artist> _groupArtists() {
-    final names = <String, String>{};
+    final names = <String, List<String>>{};
     final lists = <String, List<Track>>{};
     for (final t in tracks) {
       if (t.artist == null) continue;
       for (final name in {...allArtists(t.artist!)}) {
         final key = fold(name);
         if (key.isEmpty) continue;
-        names.putIfAbsent(key, () => name);
+        names.putIfAbsent(key, () => []).add(name);
         lists.putIfAbsent(key, () => []).add(t);
       }
     }
     final out = [
       for (final e in lists.entries)
-        Artist(key: e.key, name: names[e.key]!, tracks: sorted(e.value, TrackSort.plays)),
+        Artist(key: e.key, name: _usual(names[e.key]!), tracks: sorted(e.value, TrackSort.plays)),
     ];
     final keys = {for (final a in out) a: sortKey(a.name)};
     return out..sort((a, b) => keys[a]!.compareTo(keys[b]!));
@@ -496,8 +505,9 @@ class Library extends ChangeNotifier {
   Future<void> _writeFacts(String id, String source, Map<String, String?> values) async {
     for (final e in values.entries) {
       if (e.value == null && source != Source.user) continue;
+      // `Value(null)` et non `null` : sinon l'ancienne valeur resterait en place.
       await db.into(db.facts).insertOnConflictUpdate(
-            Fact(trackId: id, field: e.key, source: source, value: e.value, stamp: _clock.next()),
+            FactsCompanion.insert(trackId: id, field: e.key, source: source, value: Value(e.value), stamp: _clock.next()),
           );
     }
   }
@@ -917,16 +927,22 @@ class Library extends ChangeNotifier {
 
   // --- Historique ------------------------------------------------------------
 
-  Future<void> addPlay(String trackId, int at, Duration listened) async {
+  /// Note une écoute et rend son identifiant, pour en compléter la durée.
+  Future<String?> addPlay(String trackId, int at, Duration listened) async {
     final t = _all[trackId];
-    if (t == null) return;
+    if (t == null) return null;
+    final id = randomId();
     await db.transaction(() async {
-      await db.into(db.plays).insert(Play(id: randomId(), trackId: trackId, at: at, listenedMs: listened.inMilliseconds, device: device));
+      await db.into(db.plays).insert(Play(id: id, trackId: trackId, at: at, listenedMs: listened.inMilliseconds, device: device));
       await (db.update(db.tracks)..where((x) => x.id.equals(trackId)))
           .write(TracksCompanion(plays: Value(t.plays + 1), lastPlayedAt: Value(at)));
     });
     await _reload([trackId]);
+    return id;
   }
+
+  Future<void> extendPlay(String playId, Duration listened) =>
+      (db.update(db.plays)..where((p) => p.id.equals(playId))).write(PlaysCompanion(listenedMs: Value(listened.inMilliseconds)));
 
   Future<List<Play>> history({int limit = 300}) => (db.select(db.plays)
         ..orderBy([(p) => OrderingTerm.desc(p.at)])

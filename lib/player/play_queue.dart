@@ -7,7 +7,7 @@ enum RepeatMode { off, all, one }
 
 /// Une place dans la file. Le même morceau peut y être plusieurs fois.
 class QueueItem {
-  const QueueItem(this.key, this.trackId, {this.asked = false});
+  const QueueItem(this.key, this.trackId, {this.asked = false, this.suggested = false});
 
   final int key;
   final String trackId;
@@ -16,10 +16,13 @@ class QueueItem {
   /// avant le reste de l'album ou de la playlist, et l'aléatoire n'y touche pas.
   final bool asked;
 
-  Map<String, Object?> toJson() => {'k': key, 't': trackId, if (asked) 'a': 1};
+  /// Choisi par l'appli pour que la musique continue après la file.
+  final bool suggested;
+
+  Map<String, Object?> toJson() => {'k': key, 't': trackId, if (asked) 'a': 1, if (suggested) 's': 1};
 
   static QueueItem fromJson(Map<String, Object?> j) =>
-      QueueItem(j['k']! as int, j['t']! as String, asked: j['a'] == 1);
+      QueueItem(j['k']! as int, j['t']! as String, asked: j['a'] == 1, suggested: j['s'] == 1);
 }
 
 class PlayQueue {
@@ -120,6 +123,21 @@ class PlayQueue {
       at++;
     }
     _insert(ids, at);
+  }
+
+  /// Prolonge la file avec des morceaux proches.
+  void suggest(List<String> ids) {
+    final made = [for (final id in ids) QueueItem(_nextKey++, id, suggested: true)];
+    _items.addAll(made);
+    _natural.addAll(made.map((i) => i.key));
+    if (_index < 0 && _items.isNotEmpty) _index = 0;
+  }
+
+  /// Retire les morceaux ajoutés par l'appli qui restent à jouer.
+  void dropSuggestions() {
+    final gone = {for (final i in upcoming) if (i.suggested) i.key};
+    _items.removeWhere((i) => gone.contains(i.key));
+    _natural.removeWhere(gone.contains);
   }
 
   void _insert(List<String> ids, int at) {
