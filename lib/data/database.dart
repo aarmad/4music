@@ -15,9 +15,9 @@ part 'database.g.dart';
 enum LyricsState { none, plain, synced, draft, instrumental }
 
 /// Étapes automatiques après un ajout. Même règle : on n'ajoute qu'à la fin.
-enum Step { infos, cover, lyrics }
+enum TaskKind { infos, cover, lyrics, loudness }
 
-enum StepState { pending, running, done, waiting, failed }
+enum TaskState { pending, running, done, waiting, failed }
 
 /// Un morceau : son fichier, et les valeurs retenues pour l'affichage.
 @DataClassName('Track')
@@ -46,7 +46,7 @@ class Tracks extends Table {
   IntColumn get trackNo => integer().nullable()();
   IntColumn get discNo => integer().nullable()();
 
-  /// Empreinte de l'image de pochette.
+  /// Fichier de pochette : `<empreinte>.<extension>`.
   TextColumn get cover => text().nullable()();
   IntColumn get offsetMs => integer().withDefault(const Constant(0))();
   BoolColumn get toCheck => boolean().withDefault(const Constant(false))();
@@ -140,14 +140,14 @@ class Plays extends Table {
 @DataClassName('TrackTask')
 class TrackTasks extends Table {
   TextColumn get trackId => text()();
-  IntColumn get step => intEnum<Step>()();
-  IntColumn get state => intEnum<StepState>()();
+  IntColumn get kind => intEnum<TaskKind>()();
+  IntColumn get state => intEnum<TaskState>()();
   IntColumn get attempts => integer().withDefault(const Constant(0))();
   IntColumn get notBefore => integer().withDefault(const Constant(0))();
   TextColumn get detail => text().nullable()();
 
   @override
-  Set<Column> get primaryKey => {trackId, step};
+  Set<Column> get primaryKey => {trackId, kind};
 }
 
 /// Réponses des services, y compris « rien trouvé », pour ne jamais

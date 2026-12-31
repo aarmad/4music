@@ -78,7 +78,7 @@ bool _isWord(int r) {
 
 /// Vrai si chaque mot de [query] se trouve quelque part dans [folded],
 /// qui est déjà passé par [fold].
-bool matches(String folded, String query) {
+bool containsWords(String folded, String query) {
   final q = fold(query);
   if (q.isEmpty) return true;
   for (final word in q.split(' ')) {

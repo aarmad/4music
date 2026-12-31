@@ -15,9 +15,9 @@ void main() {
       expect(fold('Björk & Sigur Rós'), 'bjork sigur ros');
       expect(fold('e\u0301te\u0301'), 'ete');
       expect(fold('東京 タワー'), '東京 タワー');
-      expect(matches(fold('Dernier métro Tram Orange'), 'METRO tram'), isTrue);
-      expect(matches(fold('Dernier métro'), 'zzz'), isFalse);
-      expect(matches('nimporte quoi', '  '), isTrue);
+      expect(containsWords(fold('Dernier métro Tram Orange'), 'METRO tram'), isTrue);
+      expect(containsWords(fold('Dernier métro'), 'zzz'), isFalse);
+      expect(containsWords('nimporte quoi', '  '), isTrue);
     });
 
     test('durées, tailles et nombres', () {
@@ -175,7 +175,7 @@ void main() {
       check('Petit Large - Marée basse (Official Video) [dQw4w9WgXcQ].mp3', 'Marée basse', artist: 'Petit Large');
       check('Petit Large - Marée basse (Live).mp3', 'Marée basse (Live)', artist: 'Petit Large');
       check('Marée basse (1).mp3', 'Marée basse');
-      check('.mp3', '.mp3');
+      check('.mp3', 'Sans titre');
     });
   });
 }
