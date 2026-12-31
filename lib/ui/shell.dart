@@ -47,6 +47,8 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   bool _over = false;
   AppLifecycleListener? _life;
   Timer? _away;
+  Future<void> _opening = Future.value();
+  DateTime _opened = DateTime(0);
 
   static final bool _desktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
@@ -58,17 +60,19 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     _app.player.addListener(_close);
     if (_desktop) {
       HardwareKeyboard.instance.addHandler(_key);
-      _watch.add(Desktop.opened.listen((paths) => unawaited(_receive(paths))));
+      _watch.add(Desktop.opened.listen((paths) async => _open(await Importer.expand(paths))));
     } else {
       unawaited(AndroidBridge.listen().then((shared) {
         _watch.add(shared.listen((files) {
-          if (mounted) receiveFiles(context, files);
+          if (!mounted) return;
+          files.any((f) => f.play) ? _open(files) : receiveFiles(context, files);
         }));
       }));
       _life = AppLifecycleListener(
         onHide: () => _away = Timer(const Duration(seconds: 5), _hidden),
         onResume: () {
           _away?.cancel();
+          AndroidBridge.waiting = false;
           _app.worker.wake();
         },
       );
@@ -79,7 +83,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   /// Android ferme alors l'appli, et la suivante s'ouvre à jour.
   Future<void> _hidden() async {
     final updater = _app.updater;
-    bool free() => mounted && updater.ready && _app.prefs.autoUpdate && !_app.player.playing && _app.importer.left == 0 && !AndroidBridge.choosing;
+    bool free() => mounted && updater.ready && _app.prefs.autoUpdate && !_app.player.playing && _app.importer.left == 0 && !AndroidBridge.waiting;
     if (free() && await AndroidBridge.alone() && free()) await updater.apply(relaunch: false);
   }
 
@@ -120,6 +124,25 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   void _tell() {
     final text = _app.player.problem.value;
     if (text != null && mounted) Toast.show(context, text);
+  }
+
+  /// « Ouvrir avec 4music » : chaque demande attend la fin de la précédente.
+  void _open(List<Incoming> files) {
+    final now = DateTime.now(), more = now.difference(_opened).inSeconds < 3;
+    _opened = now;
+    _opening = _opening.then((_) => _play(files, more: more)).catchError((Object e) => debugPrint('Ouverture : $e'));
+  }
+
+  /// Ajoute les morceaux puis les joue. L'Explorateur envoie une sélection
+  /// fichier par fichier : les suivants ([more]) passent à la suite.
+  Future<void> _play(List<Incoming> files, {required bool more}) async {
+    final items = await _app.importer.add(files);
+    if (!mounted) return;
+    final tracks = _app.library.pick([for (final i in items) if (!i.source.isLyrics) ?i.trackId]);
+    if (tracks.isEmpty) return AddPage.show(context);
+    if (more && _app.player.current != null) return _app.player.addNext(tracks);
+    await _app.player.playAll(tracks, origin: 'Ajouts');
+    if (mounted && !Da.isWide(context)) _nav.player.value = true;
   }
 
   Future<void> _receive(List<String> paths) async {

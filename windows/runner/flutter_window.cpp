@@ -96,6 +96,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  audio_ = std::make_unique<AudioHost>(flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   channel_ = std::make_unique<flutter::MethodChannel<Value>>(
@@ -122,6 +123,7 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   RemoveTray();
   channel_ = nullptr;
+  audio_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

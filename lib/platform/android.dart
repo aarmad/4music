@@ -14,7 +14,7 @@ abstract final class AndroidBridge {
 
   static List<Incoming> _files(Object? raw) => [
         for (final f in (raw as List?) ?? const [])
-          if (f case {'name': final String name, 'uri': final String uri}) Incoming(name, uri: uri, folder: f['folder'] as String?),
+          if (f case {'name': final String name, 'uri': final String uri}) Incoming(name, uri: uri, folder: f['folder'] as String?, play: f['play'] != null),
       ];
 
   /// Écoute les morceaux envoyés à l'appli par « Partager » ou « Ouvrir avec ».
@@ -28,15 +28,16 @@ abstract final class AndroidBridge {
     return _shared.stream;
   }
 
-  /// Vrai pendant qu'un choix de fichiers couvre l'appli.
-  static bool choosing = false;
+  /// Vrai quand un écran d'Android demandé par l'appli la couvre : choix de
+  /// fichiers, ou accord pour une mise à jour.
+  static bool waiting = false;
 
   static Future<List<Incoming>> _pick(String method, [Object? args]) async {
-    choosing = true;
+    waiting = true;
     try {
       return _files(await _channel.invokeMethod<List<Object?>>(method, args));
     } finally {
-      choosing = false;
+      waiting = false;
     }
   }
 
@@ -69,5 +70,8 @@ abstract final class AndroidBridge {
 
   /// Installe un APK déjà vérifié : avec l'écran d'Android si [ask], qui propose
   /// ensuite de rouvrir l'appli, sinon sans rien montrer.
-  static Future<void> install(String path, {required bool ask}) => _channel.invokeMethod('install', {'path': path, 'ask': ask});
+  static Future<void> install(String path, {required bool ask}) {
+    waiting = ask;
+    return _channel.invokeMethod('install', {'path': path, 'ask': ask});
+  }
 }

@@ -36,5 +36,18 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "shell32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
+# Le lecteur audio, à part : les classes de Windows demandent C++20.
+add_library(audio_host STATIC "audio_host.cpp")
+apply_standard_settings(audio_host)
+set_target_properties(audio_host PROPERTIES
+  CXX_STANDARD 20
+  CXX_STANDARD_REQUIRED ON
+  # Hors du dossier livré avec l'appli.
+  ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/audio_host")
+target_compile_definitions(audio_host PRIVATE "NOMINMAX")
+target_link_libraries(audio_host PRIVATE flutter flutter_wrapper_app "windowsapp.lib")
+add_dependencies(audio_host flutter_assemble)
+target_link_libraries(${BINARY_NAME} PRIVATE audio_host)
+
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)

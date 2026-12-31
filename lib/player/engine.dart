@@ -45,7 +45,8 @@ abstract interface class AudioEngine {
   Future<void> dispose();
 }
 
-/// just_audio : ExoPlayer sur Android, le lecteur du système sur Windows.
+/// just_audio : ExoPlayer sur Android. Sur Windows, le lecteur du système, que
+/// l'appli branche elle-même (`windows/runner/audio_host.cpp`).
 ///
 /// La liste donnée au lecteur ne fait que s'allonger : en cours, suivant, puis
 /// le suivant d'après… Rien n'est retiré avant le morceau en cours, ce qui
@@ -60,8 +61,7 @@ class JustAudioEngine implements AudioEngine {
       _player.playbackEventStream.listen(_onEvent, onError: (Object e) => _errors.add('$e')),
       _player.errorStream.listen((e) => _errors.add(e.message ?? 'erreur ${e.code}')),
       _player.playingStream.listen((p) {
-        _playing.add(p);
-        if (!p) _checkEnd();
+        if (!_opening) _playing.add(p);
       }),
     ];
   }
@@ -79,6 +79,13 @@ class JustAudioEngine implements AudioEngine {
   EngineState _state = EngineState.idle;
   bool _opening = false;
 
+  /// Ce qui est demandé : lecture ou pause. Pendant un changement de morceau,
+  /// le lecteur n'est pas encore au courant.
+  bool _wanted = false;
+
+  /// Numéro du dernier morceau demandé.
+  int _asked = 0;
+
   /// Les changements de liste passent un par un.
   Future<void> _turn = Future.value();
 
@@ -90,7 +97,7 @@ class JustAudioEngine implements AudioEngine {
   }
 
   @override
-  bool get playing => _player.playing;
+  bool get playing => _opening ? _wanted : _player.playing;
   @override
   Stream<bool> get playingChanges => _playing.stream.distinct();
   @override
@@ -128,14 +135,6 @@ class JustAudioEngine implements AudioEngine {
     });
   }
 
-  /// Sur Windows, la fin du dernier morceau n'est parfois signalée que par un
-  /// arrêt à la toute fin.
-  void _checkEnd() {
-    final total = _player.duration;
-    if (!Platform.isWindows || total == null || _at < _keys.length - 1) return;
-    if (total > Duration.zero && total - _player.position < const Duration(milliseconds: 250)) _set(EngineState.ended);
-  }
-
   void _set(EngineState s) {
     if (s == _state) return;
     _state = s;
@@ -146,32 +145,46 @@ class JustAudioEngine implements AudioEngine {
 
   @override
   Future<void> open(Sound now, Sound? next, {Duration at = Duration.zero, required bool play}) {
+    final mine = ++_asked;
     _opening = true;
+    _wanted = play;
+    _playing.add(play);
     _set(EngineState.loading);
     return _queued(() async {
-      _opening = true;
+      // Plusieurs « suivant » de suite : seul le dernier morceau est chargé.
+      if (mine != _asked) return;
       _keys
         ..clear()
         ..add(now.key);
       if (next != null) _keys.add(next.key);
       _at = 0;
       try {
+        // La lecture tient d'un morceau à l'autre. Pour ouvrir sans jouer, il
+        // faut donc l'arrêter avant.
+        if (!_wanted && _player.playing) await _player.pause();
         await _player.setAudioSources(
           [_source(now), if (next != null) _source(next)],
           initialIndex: 0,
           initialPosition: at,
         );
+        if (mine != _asked) return;
         _opening = false;
         _set(EngineState.ready);
         // `play` ne se termine qu'à la fin de la lecture : on ne l'attend pas.
-        if (play) unawaited(_player.play());
+        _wanted ? unawaited(_player.play()) : await _player.pause();
       } on PlayerInterruptedException {
         // Un autre morceau a été demandé entre-temps.
       } on Object catch (e) {
+        if (mine != _asked) return;
         _opening = false;
+        // Une nouvelle demande de lecture rouvrira le morceau.
+        _set(EngineState.idle);
         _errors.add('$e');
       } finally {
-        _opening = false;
+        if (mine == _asked) {
+          _opening = false;
+          _playing.add(_player.playing);
+        }
       }
     });
   }
@@ -190,10 +203,16 @@ class JustAudioEngine implements AudioEngine {
       });
 
   @override
-  Future<void> play() async => unawaited(_player.play());
+  Future<void> play() async {
+    _wanted = true;
+    _opening ? _playing.add(true) : unawaited(_player.play());
+  }
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() async {
+    _wanted = false;
+    _opening ? _playing.add(false) : await _player.pause();
+  }
 
   @override
   Future<void> seek(Duration to) async {
@@ -205,13 +224,17 @@ class JustAudioEngine implements AudioEngine {
   Future<void> setVolume(double volume) => _player.setVolume(volume.clamp(0, 1).toDouble());
 
   @override
-  Future<void> stop() => _queued(() async {
-        _keys.clear();
-        _at = 0;
-        await _player.stop();
-        await _player.clearAudioSources();
-        _set(EngineState.idle);
-      });
+  Future<void> stop() {
+    _asked++;
+    _wanted = _opening = false;
+    return _queued(() async {
+      _keys.clear();
+      _at = 0;
+      await _player.stop();
+      await _player.clearAudioSources();
+      _set(EngineState.idle);
+    });
+  }
 
   @override
   Future<void> dispose() async {

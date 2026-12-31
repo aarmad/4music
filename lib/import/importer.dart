@@ -19,15 +19,18 @@ import 'tags.dart';
 
 /// Un fichier à ajouter : un chemin sur ordinateur, une adresse sur Android.
 class Incoming {
-  const Incoming(this.name, {this.path, this.uri, this.folder});
+  const Incoming(this.name, {this.path, this.uri, this.folder, this.play = false});
 
-  Incoming.file(String this.path) : name = p.basename(path), uri = null, folder = p.dirname(path);
+  Incoming.file(String this.path) : name = p.basename(path), uri = null, folder = p.dirname(path), play = false;
 
   final String name;
   final String? path, uri;
 
   /// Dossier d'où il vient, pour retrouver ses paroles.
   final String? folder;
+
+  /// Ouvert avec l'appli, et pas seulement partagé : il faut le jouer.
+  final bool play;
 
   String get ext => p.extension(name).replaceFirst('.', '').toLowerCase();
   bool get isLyrics => ext == 'lrc';

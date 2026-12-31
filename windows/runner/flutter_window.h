@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "audio_host.h"
 #include "win32_window.h"
 
 // Fenêtre de l'appli. Elle demande à l'appli avant de se fermer, sait se
@@ -48,6 +49,7 @@ class FlutterWindow : public Win32Window {
   flutter::DartProject project_;
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<flutter::MethodChannel<Value>> channel_;
+  std::unique_ptr<AudioHost> audio_;
 
   bool maximized_ = false;
   bool in_tray_ = false;

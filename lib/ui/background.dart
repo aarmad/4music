@@ -2,15 +2,61 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
 import 'da.dart';
 import 'icons.dart';
 
-/// Heure des vagues, commune à tout l'écran. Elle s'arrête dès que l'appli
-/// n'est plus visible, et n'avance que trente fois par seconde : c'est assez
-/// pour un mouvement aussi lent, et ça ménage la batterie.
+/// Battement commun à ce qui bouge sans arrêt : les vagues et les barres du
+/// morceau en cours. Elles avancent ensemble, trente fois par seconde au plus :
+/// c'est assez pour des mouvements aussi lents, et ça ménage la batterie. Plus
+/// rien ne bat quand l'appli n'est pas visible.
+class Beat extends ChangeNotifier with WidgetsBindingObserver {
+  Beat._();
+
+  static final Beat it = Beat._();
+
+  final Stopwatch _clock = Stopwatch();
+  Timer? _timer;
+  int _period = 0;
+
+  double get seconds => _clock.elapsedMicroseconds / 1e6;
+
+  /// Sur ordinateur : la fenêtre se voit encore, mais on travaille ailleurs.
+  static bool get aside => Platform.isWindows && WidgetsBinding.instance.lifecycleState == AppLifecycleState.inactive;
+
+  @override
+  void addListener(VoidCallback listener) {
+    if (!hasListeners) WidgetsBinding.instance.addObserver(this);
+    super.addListener(listener);
+    _sync();
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) WidgetsBinding.instance.removeObserver(this);
+    _sync();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _sync();
+
+  void _sync() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    final shown = state == null || state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+    final period = !shown || !hasListeners ? 0 : (aside ? 125 : 33);
+    if (period == _period) return;
+    _period = period;
+    _timer?.cancel();
+    _timer = period == 0 ? null : Timer.periodic(Duration(milliseconds: period), (_) => notifyListeners());
+    period == 0 ? _clock.stop() : _clock.start();
+  }
+}
+
+/// Les trois vagues. Elles se figent quand on ne regarde plus l'appli.
 class Waves extends StatefulWidget {
   const Waves({super.key, this.still = false});
 
@@ -21,10 +67,6 @@ class Waves extends StatefulWidget {
 }
 
 class _WavesState extends State<Waves> with WidgetsBindingObserver {
-  final ValueNotifier<double> _time = ValueNotifier(0);
-  final Stopwatch _clock = Stopwatch();
-  Timer? _timer;
-
   @override
   void initState() {
     super.initState();
@@ -32,51 +74,23 @@ class _WavesState extends State<Waves> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(Waves old) {
-    super.didUpdateWidget(old);
-    _sync();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => _sync();
-
-  void _sync() {
-    final state = WidgetsBinding.instance.lifecycleState;
-    final shown = state == null || state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
-    final run = shown && !widget.still && TickerMode.valuesOf(context).enabled && !MediaQuery.disableAnimationsOf(context);
-    if (run == (_timer != null)) return;
-    if (run) {
-      _clock.start();
-      _timer = Timer.periodic(const Duration(milliseconds: 33), (_) => _time.value = _clock.elapsedMicroseconds / 1e6);
-    } else {
-      _clock.stop();
-      _timer!.cancel();
-      _timer = null;
-    }
-  }
+  void didChangeAppLifecycleState(AppLifecycleState state) => setState(() {});
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
-    _time.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(painter: _WavePainter(_time), size: Size.infinite));
+  Widget build(BuildContext context) {
+    final run = !widget.still && !Beat.aside && TickerMode.valuesOf(context).enabled && !MediaQuery.disableAnimationsOf(context);
+    return RepaintBoundary(child: CustomPaint(painter: _WavePainter(run), size: Size.infinite));
+  }
 }
 
 class _WavePainter extends CustomPainter {
-  _WavePainter(this.time) : super(repaint: time);
-
-  final ValueNotifier<double> time;
+  _WavePainter(bool run) : super(repaint: run ? Beat.it : null);
 
   static final Path _wave = parsePath('M0 40C200 0 400 0 600 40S1000 80 1200 40V200H0z');
   static const _period = 1200.0;
@@ -91,7 +105,7 @@ class _WavePainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     for (final (top, shift, seconds, way) in _layers) {
       final y = size.height * top, height = size.height - y;
-      var x = (shift + way * _period * (time.value / seconds)) % _period;
+      var x = (shift + way * _period * (Beat.it.seconds / seconds)) % _period;
       x -= _period;
       canvas
         ..save()

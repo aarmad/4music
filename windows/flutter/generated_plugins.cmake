@@ -6,7 +6,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   audio_service_win
   desktop_drop
   file_selector_windows
-  just_audio_windows
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

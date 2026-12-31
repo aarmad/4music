@@ -9,6 +9,7 @@ import '../app/services.dart';
 import '../core/text.dart';
 import '../data/database.dart';
 import '../data/library.dart';
+import 'background.dart';
 import 'basics.dart';
 import 'da.dart';
 import 'icons.dart';
@@ -92,7 +93,7 @@ class Mosaic extends StatelessWidget {
 }
 
 /// Trois barres qui bougent : ce morceau est en cours.
-class Bars extends StatefulWidget {
+class Bars extends StatelessWidget {
   const Bars({super.key, required this.moving, this.size = 19, this.color = Da.accent});
 
   final bool moving;
@@ -100,55 +101,23 @@ class Bars extends StatefulWidget {
   final Color color;
 
   @override
-  State<Bars> createState() => _BarsState();
-}
-
-class _BarsState extends State<Bars> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sync();
+  Widget build(BuildContext context) {
+    final run = moving && TickerMode.valuesOf(context).enabled && !MediaQuery.disableAnimationsOf(context);
+    return RepaintBoundary(child: CustomPaint(size: Size.square(size), painter: _BarsPainter(run, moving, color)));
   }
-
-  @override
-  void didUpdateWidget(Bars old) {
-    super.didUpdateWidget(old);
-    _sync();
-  }
-
-  void _sync() {
-    if (widget.moving && !MediaQuery.disableAnimationsOf(context)) {
-      if (!_c.isAnimating) _c.repeat();
-    } else {
-      _c.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      RepaintBoundary(child: CustomPaint(size: Size.square(widget.size), painter: _BarsPainter(_c, widget.moving, widget.color)));
 }
 
 class _BarsPainter extends CustomPainter {
-  _BarsPainter(this.time, this.moving, this.color) : super(repaint: time);
+  _BarsPainter(bool run, this.moving, this.color) : super(repaint: run ? Beat.it : null);
 
-  final Animation<double> time;
   final bool moving;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width / 4.4, paint = Paint()..color = color;
+    final t = Beat.it.seconds / 1.4 * 2 * math.pi;
     for (var i = 0; i < 3; i++) {
-      final t = time.value * 2 * math.pi;
       final h = moving ? .35 + .55 * (.5 + .5 * math.sin(t * (i + 1) + i * 1.9)) : const [.45, .8, .6][i];
       final height = size.height * h;
       canvas.drawRRect(

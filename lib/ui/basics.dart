@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -169,6 +170,10 @@ class Glass extends StatelessWidget {
   final bool lit, blur;
   final Widget child;
 
+  /// Le dessin de Windows refait chaque flou à part, à chaque image. Sur un
+  /// petit bouton il ne se voit pas : on s'en passe.
+  static final bool blurSmall = !Platform.isWindows;
+
   static final _filter = ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14, tileMode: TileMode.mirror);
 
   @override
@@ -237,7 +242,7 @@ class RoundButton extends StatelessWidget {
                 child: AppIcon(icon, onGradient: true),
               )
             else
-              Glass(radius: size / 2, lit: lit, child: Center(child: Opacity(opacity: onTap == null ? .4 : 1, child: AppIcon(icon, color: color)))),
+              Glass(radius: size / 2, lit: lit, blur: Glass.blurSmall, child: Center(child: Opacity(opacity: onTap == null ? .4 : 1, child: AppIcon(icon, color: color)))),
             if (badge)
               Positioned(
                 top: 1,
@@ -318,7 +323,7 @@ class WordButton extends StatelessWidget {
               ),
             ),
           );
-          if (kind == ButtonKind.glass) return SizedBox(height: height, child: Glass(radius: height / 2, lit: lit, child: content));
+          if (kind == ButtonKind.glass) return SizedBox(height: height, child: Glass(radius: height / 2, lit: lit, blur: Glass.blurSmall, child: content));
           return AnimatedContainer(
             duration: Da.fast,
             height: height,

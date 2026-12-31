@@ -155,9 +155,11 @@ object Bridge : MethodChannel.MethodCallHandler {
             else -> emptyList()
         }.filter { it.scheme == "content" }
         if (from.isEmpty()) return
+        // « Ouvrir avec » joue le morceau, « Partager » l'ajoute seulement.
+        val more = if (intent.action == Intent.ACTION_VIEW) mapOf("play" to "1") else emptyMap()
         intent.action = Intent.ACTION_MAIN
         work.execute {
-            val files = from.map(::describe)
+            val files = from.map { describe(it) + more }
             main.post { if (ready) channel?.invokeMethod("shared", files) else early = early + files }
         }
     }
@@ -271,7 +273,10 @@ object Bridge : MethodChannel.MethodCallHandler {
             activity!!.startActivity(
                 Intent(Intent.ACTION_VIEW)
                     .setDataAndType(Uri.parse("content://${app.packageName}.maj/${file.name}"), UpdateProvider.APK)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+                    .addFlags(
+                        // Repart de zéro : une demande abandonnée resterait sinon devant.
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                    ),
             )
             result.success(null)
         } catch (e: Exception) {
