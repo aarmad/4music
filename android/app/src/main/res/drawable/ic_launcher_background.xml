@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="360"
+    android:viewportHeight="360">
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M0 0H360V360H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="112.60"
+                android:startY="35.47"
+                android:endX="247.40"
+                android:endY="324.53"
+                android:startColor="#FF183447"
+                android:endColor="#FF234A49" />
+        </aapt:attr>
+    </path>
+    <path
+        android:fillType="evenOdd"
+        android:fillColor="#12FFFFFF"
+        android:pathData="M-60 151q30 -14 60 0t60 0q30 -14 60 0t60 0q30 -14 60 0t60 0q30 -14 60 0t60 0q30 -14 60 0t60 0V360H-60Z" />
+    <path
+        android:fillType="evenOdd"
+        android:fillColor="#12FFFFFF"
+        android:pathData="M-102 190q30 -14 60 0t60 0q30 -14 60 0t60 0q30 -14 60 0t60 0q30 -14 60 0t60 0q30 -14 60 0t60 0V360H-102Z" />
+    <path
+        android:fillType="evenOdd"
+        android:fillColor="#12FFFFFF"
+        android:pathData="M-140 228q30 -14 60 0t60 0q30 -14 60 0t60 0q30 -14 60 0t60 0q30 -14 60 0t60 0q30 -14 60 0t60 0q30 -14 60 0t60 0V360H-140Z" />
+</vector>
