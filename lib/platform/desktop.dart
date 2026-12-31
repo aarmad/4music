@@ -19,6 +19,11 @@ abstract final class Desktop {
 
   static final bool here = Platform.isWindows || Platform.isLinux;
 
+  /// Vrai si l'appli a été posée par son installateur. Une version lancée
+  /// depuis un autre dossier n'est jamais remplacée.
+  static final bool installed = Platform.isWindows && File('${File(Platform.resolvedExecutable).parent.path}\\unins000.exe').existsSync();
+  static Services? _app;
+
   /// Chemins des fichiers ouverts avec l'appli.
   static Stream<List<String>> get opened => Stream.multi((out) {
         if (_early.isNotEmpty) out.add(_early);
@@ -29,6 +34,7 @@ abstract final class Desktop {
 
   static Future<void> attach(Services app, List<String> args) async {
     _early = [for (final a in args) if (!a.startsWith('-')) a];
+    _app = app;
     if (!Platform.isWindows) return;
     _channel.setMethodCallHandler((call) => _called(app, call));
     await _channel.invokeMethod<void>('place', app.prefs.json('fenetre'));
@@ -60,11 +66,24 @@ abstract final class Desktop {
       case 'close' when app.player.playing || app.importer.left > 0:
         await _channel.invokeMethod<void>('hide');
       case 'close' || 'leave':
-        await quit(app);
+        // Une mise à jour prête s'installe pendant que personne n'écoute.
+        final ready = app.updater.ready && app.prefs.autoUpdate;
+        await quit(app, before: ready ? () => app.updater.apply(relaunch: false) : null);
     }
   }
 
-  static Future<void> quit(Services app) async {
+  /// Lance l'installateur, puis ferme l'appli pour lui laisser la place.
+  static Future<void> update(File file, {required bool relaunch}) async {
+    await Process.start(file.path, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', if (relaunch) '/RELANCE'], mode: ProcessStartMode.detached);
+    if (relaunch) await quit(_app!);
+  }
+
+  static Future<void> quit(Services app, {Future<void> Function()? before}) async {
+    try {
+      await before?.call().timeout(const Duration(seconds: 8));
+    } on Object {
+      // Ce sera pour la prochaine fois.
+    }
     try {
       await app.close().timeout(const Duration(seconds: 3));
     } on Object {

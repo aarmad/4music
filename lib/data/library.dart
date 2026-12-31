@@ -30,7 +30,7 @@ abstract final class Source {
 abstract final class Field {
   static const title = 'title', artist = 'artist', album = 'album', albumArtist = 'albumArtist';
   static const genre = 'genre', year = 'year', trackNo = 'trackNo', discNo = 'discNo', cover = 'cover';
-  static const recording = 'recordingId', release = 'releaseId';
+  static const recording = 'recordingId', release = 'releaseId', group = 'releaseGroupId';
 
   /// Vaut « 1 » quand l'identification n'est pas certaine.
   static const doubt = 'doubt';
@@ -595,8 +595,16 @@ class Library extends ChangeNotifier {
   Future<void> favorite(Iterable<String> ids, bool on) =>
       setFacts(ids, Source.user, {Field.favorite: on ? '${_now()}' : ''});
 
-  Future<void> setGain(String id, double gain) async {
-    await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(TracksCompanion(gain: Value(gain)));
+  /// Correction de volume calculée. La durée lue en entier remplace celle qui
+  /// n'était qu'estimée, si elles diffèrent vraiment.
+  Future<void> setGain(String id, double? gain, {Duration? duration}) async {
+    final known = _all[id]?.duration ?? Duration.zero;
+    final better = duration != null && duration > Duration.zero && (duration - known).inMilliseconds.abs() > 700;
+    if (gain == null && !better) return;
+    await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(TracksCompanion(
+      gain: gain == null ? const Value.absent() : Value(gain),
+      durationMs: better ? Value(duration.inMilliseconds) : const Value.absent(),
+    ));
     await _reload([id]);
   }
 
@@ -700,7 +708,8 @@ class Library extends ChangeNotifier {
   }
 
   /// Prochain travail prêt, les infos d'abord : pochette et paroles en dépendent.
-  Future<TrackTask?> nextTask(Set<TaskKind> kinds) async {
+  /// Avec [infosFirst], même une file qui ne s'occupe pas des infos les attend.
+  Future<TrackTask?> nextTask(Set<TaskKind> kinds, {bool infosFirst = false}) async {
     if (kinds.isEmpty) return null;
     final now = _now();
     final rows = await (db.select(db.trackTasks)
@@ -714,7 +723,7 @@ class Library extends ChangeNotifier {
     final open = await (db.select(db.trackTasks)
           ..where((t) => t.kind.equalsValue(TaskKind.infos) & t.state.equalsValue(TaskState.pending)))
         .get();
-    final unknown = kinds.contains(TaskKind.infos) ? {for (final t in open) t.trackId} : const <String>{};
+    final unknown = infosFirst || kinds.contains(TaskKind.infos) ? {for (final t in open) t.trackId} : const <String>{};
     for (final t in rows) {
       if (!has(t.trackId)) continue;
       if (t.kind != TaskKind.infos && t.kind != TaskKind.loudness && unknown.contains(t.trackId)) continue;
@@ -747,11 +756,12 @@ class Library extends ChangeNotifier {
   }
 
   /// Heure du prochain essai, quand tout ce qui reste attend.
-  Future<int?> nextRetry() async {
+  Future<int?> nextRetry([Set<TaskKind>? kinds]) async {
     final soonest = db.trackTasks.notBefore.min();
     final q = db.selectOnly(db.trackTasks)
       ..addColumns([soonest])
-      ..where(db.trackTasks.state.equalsValue(TaskState.pending));
+      ..where(db.trackTasks.state.equalsValue(TaskState.pending) &
+          (kinds == null ? const Constant(true) : db.trackTasks.kind.isIn([for (final k in kinds) k.index])));
     return (await q.getSingle()).read(soonest);
   }
 

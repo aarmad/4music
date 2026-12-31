@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Images demandées par leur nom depuis Dart : la compilation les croirait inutiles. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notification,@drawable/ic_favori,@drawable/ic_favori_plein,@drawable/audio_service_*" />

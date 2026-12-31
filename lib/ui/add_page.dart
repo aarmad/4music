@@ -95,6 +95,7 @@ class ProgressBar extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(4),
         child: SizedBox(
+          width: double.infinity,
           height: 8,
           child: ColoredBox(
             color: Da.w20,
@@ -182,7 +183,9 @@ class _Steps extends StatelessWidget {
   final Track track;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder(
+  Widget build(BuildContext context) => ListenableBuilder(listenable: context.app.worker, builder: _bars);
+
+  Widget _bars(BuildContext context, Widget? _) => FutureBuilder(
         future: context.library.tasksOf(track.id),
         builder: (context, tasks) {
           final prefs = context.prefs;

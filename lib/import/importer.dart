@@ -19,12 +19,15 @@ import 'tags.dart';
 
 /// Un fichier à ajouter : un chemin sur ordinateur, une adresse sur Android.
 class Incoming {
-  const Incoming(this.name, {this.path, this.uri});
+  const Incoming(this.name, {this.path, this.uri, this.folder});
 
-  Incoming.file(String this.path) : name = p.basename(path), uri = null;
+  Incoming.file(String this.path) : name = p.basename(path), uri = null, folder = p.dirname(path);
 
   final String name;
   final String? path, uri;
+
+  /// Dossier d'où il vient, pour retrouver ses paroles.
+  final String? folder;
 
   String get ext => p.extension(name).replaceFirst('.', '').toLowerCase();
   bool get isLyrics => ext == 'lrc';
@@ -95,12 +98,19 @@ class Importer extends ChangeNotifier {
 
   /// Ajoute des fichiers, puis attend que tout soit rangé.
   Future<List<ImportItem>> add(List<Incoming> files) async {
-    final lyrics = <String, Incoming>{for (final f in files) if (f.isLyrics) _base(f.name): f};
+    // Même nom et même dossier d'abord : « 01 - Intro » existe dans dix albums.
+    final near = <(String?, String), Incoming>{}, any = <String, List<Incoming>>{};
+    for (final f in files) {
+      if (!f.isLyrics) continue;
+      near[(f.folder, _base(f.name))] = f;
+      (any[_base(f.name)] ??= []).add(f);
+    }
     final used = <Incoming>{};
     final made = <ImportItem>[];
     for (final f in files) {
       if (f.isLyrics) continue;
-      final pair = lyrics[_base(f.name)] ?? _sidecar(f);
+      final base = _base(f.name), others = any[base];
+      final pair = near[(f.folder, base)] ?? _sidecar(f) ?? (others?.length == 1 ? others!.single : null);
       if (pair != null) used.add(pair);
       made.add(ImportItem(f, pair));
     }

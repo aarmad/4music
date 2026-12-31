@@ -66,7 +66,9 @@ class ModeButtons extends StatelessWidget {
   const ModeButtons({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: context.player, builder: _row);
+
+  Widget _row(BuildContext context, Widget? _) {
     final player = context.player, repeat = player.queue.repeat;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       RoundButton(AppIcons.shuffle, label: 'Aléatoire', on: player.queue.shuffle, onTap: player.toggleShuffle),

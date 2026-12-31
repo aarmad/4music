@@ -252,10 +252,10 @@ class _TimeBarState extends State<TimeBar> {
   @override
   Widget build(BuildContext context) {
     final player = context.player;
-    return ValueListenableBuilder(
-      valueListenable: player.position,
-      builder: (context, at, _) {
-        final total = player.duration, ms = total.inMilliseconds;
+    return ListenableBuilder(
+      listenable: Listenable.merge([player, player.position]),
+      builder: (context, _) {
+        final at = player.position.value, total = player.duration, ms = total.inMilliseconds;
         final value = ms == 0 ? 0.0 : (at.inMilliseconds / ms).clamp(0.0, 1.0);
         final shown = _drag == null ? at : total * _drag!;
         final bar = SeekBar(
@@ -290,7 +290,9 @@ class TransportRow extends StatelessWidget {
   const TransportRow({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: context.player, builder: _row);
+
+  Widget _row(BuildContext context, Widget? _) {
     final player = context.player, playing = player.playing;
     return Row(children: [
       RoundButton(AppIcons.previous, label: 'Morceau précédent', size: 50, onTap: player.previous),

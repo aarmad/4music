@@ -18,6 +18,7 @@ import 'package:fourmusic/data/database.dart';
 import 'package:fourmusic/data/library.dart';
 import 'package:fourmusic/import/importer.dart';
 import 'package:fourmusic/import/tags.dart';
+import 'package:fourmusic/player/play_queue.dart';
 import 'package:fourmusic/ui/actions.dart';
 import 'package:fourmusic/ui/add_page.dart';
 import 'package:fourmusic/ui/detail_page.dart';
@@ -324,6 +325,30 @@ void main() {
     await t.close();
     showTrackMenu(t.context, [star], at: const Offset(500, 300));
     await t.shot('menu');
+  });
+
+  tour('boutons', const Size(1280, 800), 1, (t) async {
+    // Chaque bouton suit la lecture, même lancée ou coupée d'ailleurs.
+    final player = t.app.player;
+    await player.playAll(t.app.library.tracks, index: 1, origin: 'Tous les titres', shuffled: false);
+    Future<void> check(String where) async {
+      await player.play();
+      await t.settle();
+      expect(find.bySemanticsLabel('Pause'), findsWidgets, reason: where);
+      await player.pause();
+      await t.settle();
+      expect(find.bySemanticsLabel('Pause'), findsNothing, reason: where);
+      player.setRepeat(Repeat.one);
+      await t.settle();
+      if (where != 'accueil') expect(find.bySemanticsLabel('Ce titre se répète'), findsOneWidget, reason: where);
+      player.setRepeat(Repeat.off);
+    }
+
+    await check('accueil');
+    t.nav.go(1);
+    await check('panneau');
+    t.nav.player.value = true;
+    await check('plein écran');
   });
 
   tour('ordinateur-petit', const Size(900, 640), 1, (t) async {

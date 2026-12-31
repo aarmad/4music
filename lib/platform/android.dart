@@ -14,7 +14,7 @@ abstract final class AndroidBridge {
 
   static List<Incoming> _files(Object? raw) => [
         for (final f in (raw as List?) ?? const [])
-          if (f case {'name': final String name, 'uri': final String uri}) Incoming(name, uri: uri),
+          if (f case {'name': final String name, 'uri': final String uri}) Incoming(name, uri: uri, folder: f['folder'] as String?),
       ];
 
   /// Écoute les morceaux envoyés à l'appli par « Partager » ou « Ouvrir avec ».
@@ -44,12 +44,19 @@ abstract final class AndroidBridge {
     }
   }
 
+  static Future<void> open(String url) => _channel.invokeMethod('open', {'url': url});
   static Future<void> toBackground() => _channel.invokeMethod('toBackground');
 
   // --- Mise à jour ---
 
   static Future<bool> canInstall() async => await _channel.invokeMethod<bool>('canInstall') ?? false;
   static Future<void> askInstall() => _channel.invokeMethod('askInstall');
+
+  /// Vrai si Android laisse l'appli se remplacer sans rien demander.
+  static Future<bool> alone() async => await _channel.invokeMethod<bool>('alone') ?? false;
+
+  /// Vrai sur une connexion payante au volume, comme la 4G.
+  static Future<bool> metered() async => await _channel.invokeMethod<bool>('metered') ?? false;
 
   /// Lance l'installation d'un APK déjà vérifié.
   static Future<void> install(String path) => _channel.invokeMethod('install', {'path': path});

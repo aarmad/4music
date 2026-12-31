@@ -34,6 +34,9 @@ class Prefs extends ChangeNotifier {
     }
   }
 
+  /// Prévient les écrans après plusieurs changements silencieux.
+  void changed() => notifyListeners();
+
   bool flag(String name, {bool or = false}) => _values[name] == null ? or : _values[name] == '1';
   Future<void> setFlag(String name, bool on) => set(name, on ? '1' : '0');
 

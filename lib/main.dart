@@ -37,6 +37,9 @@ Future<void> main(List<String> args) async {
     paths ??= await AppPaths.open();
     final services = await Services.open(paths: paths);
     if (Desktop.here) await Desktop.attach(services, args);
+    // Les choses du réseau attendent que l'appli soit bien ouverte.
+    Timer(const Duration(seconds: 2), services.worker.start);
+    if (kReleaseMode) Timer(const Duration(seconds: 8), () => unawaited(services.updater.start()));
     return services;
   }));
 }
@@ -70,7 +73,7 @@ void _log(AppPaths? paths, Object error, StackTrace? stack) {
 }
 
 void _licences() => LicenseRegistry.addLicense(() async* {
-      for (final (name, file) in const [('Poppins', 'OFL-Poppins.txt')]) {
+      for (final (name, file) in const [('Poppins', 'OFL-Poppins.txt'), ('Chromaprint', 'Chromaprint.txt'), ('KISS FFT', 'KissFFT.txt'), ('dr_libs', 'dr_libs.txt')]) {
         yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/licences/$file'));
       }
     });

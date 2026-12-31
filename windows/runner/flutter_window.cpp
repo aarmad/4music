@@ -30,9 +30,9 @@ std::wstring Wide(const std::string& text) {
 int Number(const flutter::EncodableMap& map, const char* name, int fallback) {
   const auto at = map.find(flutter::EncodableValue(name));
   if (at == map.end()) return fallback;
-  if (const auto* small = std::get_if<int32_t>(&at->second)) return *small;
-  if (const auto* large = std::get_if<int64_t>(&at->second)) {
-    return static_cast<int>(*large);
+  if (const auto* narrow = std::get_if<int32_t>(&at->second)) return *narrow;
+  if (const auto* wide = std::get_if<int64_t>(&at->second)) {
+    return static_cast<int>(*wide);
   }
   return fallback;
 }

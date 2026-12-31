@@ -13,6 +13,7 @@ import '../app/services.dart';
 import '../import/importer.dart';
 import '../platform/android.dart';
 import '../platform/desktop.dart';
+import '../update/updater.dart';
 import 'actions.dart';
 import 'add_page.dart';
 import 'background.dart';
@@ -44,6 +45,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   late final Services _app = context.app;
   final List<StreamSubscription<Object?>> _watch = [];
   bool _over = false;
+  AppLifecycleListener? _life;
 
   static final bool _desktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
@@ -62,11 +64,21 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
           if (mounted) receiveFiles(context, files);
         }));
       }));
+      _life = AppLifecycleListener(onHide: _hidden, onResume: _app.worker.wake);
     }
+  }
+
+  /// Écran quitté et musique arrêtée : le bon moment pour se mettre à jour.
+  /// Android ferme alors l'appli, et la suivante s'ouvre à jour.
+  Future<void> _hidden() async {
+    final updater = _app.updater;
+    if (!updater.ready || !_app.prefs.autoUpdate || _app.player.playing || _app.importer.left > 0) return;
+    if (await AndroidBridge.canInstall() && await AndroidBridge.alone() && !_app.player.playing) await updater.apply();
   }
 
   @override
   void dispose() {
+    _life?.dispose();
     if (_desktop) HardwareKeyboard.instance.removeHandler(_key);
     for (final s in _watch) {
       unawaited(s.cancel());
@@ -425,18 +437,19 @@ class _Tools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: context.app.importer,
+        listenable: Listenable.merge([context.app.importer, context.app.updater]),
         builder: (context, _) {
           final busy = context.app.importer.left > 0;
+          final fresh = context.app.updater.ready || context.app.updater.phase == UpdatePhase.found;
           return Row(mainAxisSize: MainAxisSize.min, children: [
             if (wide) ...[
               WordButton('Ajouter', height: 42, grow: false, busy: busy, onTap: () => AddPage.show(context)),
               const SizedBox(width: 8),
               RoundButton(AppIcons.search, label: 'Chercher', onTap: () => context.nav.go(1, search: true)),
               const SizedBox(width: 8),
-              RoundButton(AppIcons.gear, label: 'Réglages', onTap: () => SettingsPage.show(context)),
+              RoundButton(AppIcons.gear, label: 'Réglages', badge: fresh, onTap: () => SettingsPage.show(context)),
             ] else ...[
-              RoundButton(AppIcons.gear, label: 'Réglages', onTap: () => SettingsPage.show(context)),
+              RoundButton(AppIcons.gear, label: 'Réglages', badge: fresh, onTap: () => SettingsPage.show(context)),
               const SizedBox(width: 8),
               RoundButton(AppIcons.plus, label: 'Ajouter', badge: busy, onTap: () => AddPage.show(context)),
             ],

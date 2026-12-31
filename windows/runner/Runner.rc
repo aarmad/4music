@@ -92,9 +92,9 @@ BEGIN
             VALUE "CompanyName", "io.github.aarmad" "\0"
             VALUE "FileDescription", "4music" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "fourmusic" "\0"
+            VALUE "InternalName", "4music" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 aarmad" "\0"
-            VALUE "OriginalFilename", "fourmusic.exe" "\0"
+            VALUE "OriginalFilename", "4music.exe" "\0"
             VALUE "ProductName", "4music" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

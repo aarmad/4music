@@ -48,6 +48,7 @@ Future<void> showTrackMenu(BuildContext context, List<Track> tracks, {Offset? at
         MenuItem(AppIcons.edit, 'Infos et paroles', () => openSheet<void>(context, TrackPage(one.id))),
       ],
       if (one == null) MenuItem(AppIcons.edit, 'Corriger ensemble', () => openSheet<void>(context, ManyPage([for (final t in tracks) t.id]))),
+      if (context.prefs.findInfos || context.prefs.findLyrics) MenuItem(AppIcons.search, 'Chercher en ligne', () => searchOnline(context, tracks)),
       if (onSelect != null) MenuItem(AppIcons.check, 'Choisir plusieurs', onSelect),
       ?extra,
       MenuItem(AppIcons.trash, 'Supprimer', () => discardTracks(context, tracks), danger: true),
@@ -292,4 +293,10 @@ void receiveFiles(BuildContext context, List<Incoming> files) {
   if (files.isEmpty) return;
   unawaited(context.app.importer.add(files));
   AddPage.show(context);
+}
+
+/// Relance les recherches d'infos, de pochette et de paroles.
+void searchOnline(BuildContext context, List<Track> tracks) {
+  unawaited(context.app.worker.search([for (final t in tracks) t.id]));
+  Toast.show(context, tracks.length > 1 ? 'Recherche de ${count(tracks.length, 'titre')}' : 'Recherche lancée');
 }

@@ -130,7 +130,9 @@ class _Missing extends StatelessWidget {
   final Track track;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder(
+  Widget build(BuildContext context) => ListenableBuilder(listenable: context.app.worker, builder: _text);
+
+  Widget _text(BuildContext context, Widget? _) => FutureBuilder(
         future: context.library.tasksOf(track.id),
         builder: (context, tasks) {
           final open = tasks.data?.any((t) => t.kind == TaskKind.lyrics && t.state == TaskState.pending) ?? false;
