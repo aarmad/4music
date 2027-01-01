@@ -58,6 +58,7 @@ constexpr int kCompleted = 4;
 
 constexpr auto kLookAgain = std::chrono::milliseconds(50);
 constexpr auto kLongestLoad = std::chrono::seconds(15);
+constexpr auto kLongPause = std::chrono::seconds(1);
 
 // Fait faire un travail au fil de l'appli, le seul qui peut lui répondre.
 class AppThread {
@@ -281,8 +282,11 @@ class Player : public std::enable_shared_from_this<Player> {
  public:
   using Send = std::function<void(EncodableMap)>;
 
-  Player(std::shared_ptr<AudioThread> audio, Send send)
-      : audio_(std::move(audio)), send_(std::move(send)) {}
+  // [send] reçoit l'avancée, [change] ce que Windows a changé de lui-même.
+  Player(std::shared_ptr<AudioThread> audio, Send send, Send change)
+      : audio_(std::move(audio)),
+        send_(std::move(send)),
+        change_(std::move(change)) {}
 
   void Start() {
     player_ = MediaPlayer();
@@ -322,7 +326,10 @@ class Player : public std::enable_shared_from_this<Player> {
 
   void Handle(const std::string& method, const EncodableMap& args,
               Answer answer) {
-    if (!player_) return answer.Fail("abort", "Lecteur fermé");
+    if (!player_) {
+      // Certaines éditions de Windows n'ont pas de lecteur audio.
+      return answer.Fail(closed_ ? "abort" : "0", "Lecteur audio indisponible");
+    }
     if (method == "load") {
       try {
         Load(args, std::move(answer));
@@ -334,9 +341,10 @@ class Player : public std::enable_shared_from_this<Player> {
     try {
       if (method == "play") {
         wanted_ = true;
+        cut_ = heard_ = false;
         if (ready_ || start_ == 0) player_.Play();
       } else if (method == "pause") {
-        wanted_ = false;
+        wanted_ = cut_ = false;
         player_.Pause();
       } else if (method == "seek") {
         Seek(args);
@@ -362,6 +370,7 @@ class Player : public std::enable_shared_from_this<Player> {
   }
 
   void Close() {
+    closed_ = true;
     ++loads_;
     loading_.Fail("abort", "Lecteur fermé");
     on_state_.revoke();
@@ -474,7 +483,8 @@ class Player : public std::enable_shared_from_this<Player> {
     list_ = nullptr;
     first_ = nullptr;
     sought_.reset();
-    ready_ = opened_ = ended_ = false;
+    paused_at_.reset();
+    ready_ = opened_ = ended_ = heard_ = cut_ = false;
   }
 
   // Aucune annonce ne dit à coup sûr « prêt » : on regarde régulièrement.
@@ -596,6 +606,7 @@ class Player : public std::enable_shared_from_this<Player> {
     if (sought_ && Clock::now() - sought_at_ > std::chrono::seconds(1)) {
       sought_.reset();
     }
+    NoticePause(state);
 
     const int step = ended_ ? kCompleted : ready_ ? kReady : kLoading;
     const int64_t position = !ready_   ? start_
@@ -614,6 +625,33 @@ class Player : public std::enable_shared_from_this<Player> {
     }
     told_ = {step, index_, moving, position, Clock::now()};
     send_(Event(step, position));
+  }
+
+  // Windows peut arrêter la musique de lui-même, au débranchement d'un casque
+  // par exemple. L'appli doit le savoir, sinon elle croit que ça joue encore.
+  // Une pause courte, ou avant le premier son, est normale.
+  void NoticePause(MediaPlaybackState state) {
+    if (state == MediaPlaybackState::Playing) {
+      paused_at_.reset();
+      heard_ = true;
+      if (cut_) Changed(true);
+    } else if (state != MediaPlaybackState::Paused || !ready_ || ended_ ||
+               !wanted_ || !heard_) {
+      paused_at_.reset();
+    } else if (!paused_at_) {
+      paused_at_ = Clock::now();
+      Soon([](Player& me) { me.Report(); }, kLongPause + kLookAgain);
+    } else if (Clock::now() - *paused_at_ > kLongPause) {
+      paused_at_.reset();
+      Changed(false);
+    }
+  }
+
+  // Lecture arrêtée ou reprise par Windows, sans que l'appli l'ait demandé.
+  void Changed(bool playing) {
+    cut_ = !playing;
+    wanted_ = playing;
+    change_({{EncodableValue("playing"), EncodableValue(playing)}});
   }
 
   EncodableMap Event(int step, int64_t position) {
@@ -646,6 +684,7 @@ class Player : public std::enable_shared_from_this<Player> {
 
   const std::shared_ptr<AudioThread> audio_;
   const Send send_;
+  const Send change_;
 
   MediaPlayer player_{nullptr};
   MediaPlaybackList list_{nullptr};
@@ -662,6 +701,11 @@ class Player : public std::enable_shared_from_this<Player> {
 
   // Lecture demandée par l'appli. Elle tient d'un morceau à l'autre.
   bool wanted_ = false;
+  // Le son demandé est parti, puis Windows l'a coupé.
+  bool heard_ = false;
+  bool cut_ = false;
+  std::optional<Clock::time_point> paused_at_;
+  bool closed_ = false;
   bool opened_ = false;
   bool ready_ = false;
   bool ended_ = false;
@@ -753,32 +797,16 @@ class AudioHost::Impl {
       return "com.ryanheise.just_audio." + std::string(what) + "." + id;
     };
     Line line;
-    const auto sink = std::make_shared<std::unique_ptr<Sink>>();
-    line.player = std::make_shared<Player>(
-        audio_, [app = app_, sink](EncodableMap event) {
-          app->Post([sink, event = std::move(event)] {
-            if (*sink) (*sink)->Success(EncodableValue(event));
-          });
-        });
+    const auto events = std::make_shared<std::unique_ptr<Sink>>();
+    const auto data = std::make_shared<std::unique_ptr<Sink>>();
+    line.player =
+        std::make_shared<Player>(audio_, Sender(events), Sender(data));
     line.events = std::make_unique<flutter::EventChannel<EncodableValue>>(
         messenger_, name("events"), &codec);
-    line.events->SetStreamHandler(
-        std::make_unique<flutter::StreamHandlerFunctions<EncodableValue>>(
-            [sink](const EncodableValue*, std::unique_ptr<Sink>&& to) {
-              *sink = std::move(to);
-              return nullptr;
-            },
-            [sink](const EncodableValue*) {
-              *sink = nullptr;
-              return nullptr;
-            }));
-    // Rien à y dire : c'est l'appli qui décide de la lecture et du volume.
+    line.events->SetStreamHandler(Listener(events));
     line.data = std::make_unique<flutter::EventChannel<EncodableValue>>(
         messenger_, name("data"), &codec);
-    line.data->SetStreamHandler(
-        std::make_unique<flutter::StreamHandlerFunctions<EncodableValue>>(
-            [](const EncodableValue*, std::unique_ptr<Sink>&&) { return nullptr; },
-            [](const EncodableValue*) { return nullptr; }));
+    line.data->SetStreamHandler(Listener(data));
     line.methods = std::make_unique<flutter::MethodChannel<EncodableValue>>(
         messenger_, name("methods"), &codec);
     line.methods->SetMethodCallHandler(
@@ -792,6 +820,29 @@ class AudioHost::Impl {
         });
     audio_->Post([player = line.player] { player->Start(); });
     lines_[id] = std::move(line);
+  }
+
+  using Holder = std::shared_ptr<std::unique_ptr<Sink>>;
+
+  // Envoie à l'appli, depuis n'importe quel fil, si elle écoute.
+  Player::Send Sender(Holder sink) {
+    return [app = app_, sink](EncodableMap event) {
+      app->Post([sink, event = std::move(event)] {
+        if (*sink) (*sink)->Success(EncodableValue(event));
+      });
+    };
+  }
+
+  static std::unique_ptr<flutter::StreamHandler<EncodableValue>> Listener(Holder sink) {
+    return std::make_unique<flutter::StreamHandlerFunctions<EncodableValue>>(
+        [sink](const EncodableValue*, std::unique_ptr<Sink>&& to) {
+          *sink = std::move(to);
+          return nullptr;
+        },
+        [sink](const EncodableValue*) {
+          *sink = nullptr;
+          return nullptr;
+        });
   }
 
   void Remove(const std::string& id) {

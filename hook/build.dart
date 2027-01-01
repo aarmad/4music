@@ -9,15 +9,20 @@ import 'package:native_toolchain_c/native_toolchain_c.dart';
 void main(List<String> args) async {
   await build(args, (input, output) async {
     const chroma = 'native/chromaprint', kiss = 'native/kissfft';
+    final os = input.config.buildCodeAssets ? input.config.code.targetOS : null;
+    final linked = os == OS.android || os == OS.linux;
     await CBuilder.library(
       name: 'fourmusic_analyse',
       assetName: 'infos/analyse.dart',
       language: Language.cpp,
       std: 'c++17',
-      cppLinkStdLib: input.config.buildCodeAssets && input.config.code.targetOS == OS.android ? 'c++_static' : null,
+      cppLinkStdLib: os == OS.android ? 'c++_static' : null,
       includes: ['native', chroma, kiss],
       defines: {'CHROMAPRINT_NODLL': null, 'USE_KISSFFT': '1', '_USE_MATH_DEFINES': null, 'HAVE_ROUND': '1', 'HAVE_LRINTF': '1'},
-      flags: [if (input.config.buildCodeAssets && input.config.code.targetOS == OS.windows) '/EHsc'],
+      // Les fonctions de calcul sont à part. S'il manque quelque chose, la
+      // compilation échoue, au lieu de l'appli sur le téléphone.
+      libraries: [if (linked) 'm'],
+      flags: [if (os == OS.windows) '/EHsc', if (linked) '-Wl,-z,defs'],
       sources: [
         'native/analyse.cpp',
         for (final f in const [
