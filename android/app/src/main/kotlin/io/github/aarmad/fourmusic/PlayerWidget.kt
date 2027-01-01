@@ -21,6 +21,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.ryanheise.audioservice.AudioServicePlugin
 import com.ryanheise.audioservice.MediaButtonReceiver
+import com.ryanheise.audioservice.StrictButtons
 import java.util.concurrent.Executors
 
 /** Widget de l'écran d'accueil : le morceau en cours et ses touches. */
@@ -144,6 +145,10 @@ class PlayerWidget : AppWidgetProvider() {
 /** Touches du widget, du casque et de la voiture. Elles réveillent l'appli fermée. */
 class Buttons : MediaButtonReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        @Suppress("DEPRECATION")
+        val key = intent?.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)?.keyCode
+        // Rien à mettre en pause : réveiller l'appli lancerait la musique.
+        if (StrictButtons.asleep() && (key == KeyEvent.KEYCODE_MEDIA_PAUSE || key == KeyEvent.KEYCODE_MEDIA_STOP)) return
         Bridge.attach(context, AudioServicePlugin.getFlutterEngine(context))
         super.onReceive(context, intent)
     }

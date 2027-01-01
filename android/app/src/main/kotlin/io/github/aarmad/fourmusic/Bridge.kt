@@ -19,6 +19,8 @@ import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.OsConstants
+import android.util.Log
+import com.ryanheise.audioservice.StrictButtons
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -135,6 +137,15 @@ object Bridge : MethodChannel.MethodCallHandler {
                 result.success(null)
             }
             "offerWidget" -> result.success(PlayerWidget.offer(app))
+            "strictButtons" -> {
+                try {
+                    StrictButtons.install()
+                } catch (e: ReflectiveOperationException) {
+                    // Les touches marchent quand même, mais elles basculent.
+                    Log.w("4music", "Touches du casque", e)
+                }
+                result.success(null)
+            }
             "equalizer" -> try {
                 // Android veut savoir qui demande : sans attendre de réponse, il refuse.
                 activity!!.startActivityForResult(effects(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL), EQUALIZER)

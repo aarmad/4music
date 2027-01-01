@@ -42,12 +42,13 @@ abstract final class AndroidBridge {
     return _shared.stream;
   }
 
-  static bool _missed = false;
+  static bool _missed = false, _strict = false;
   static int? _sound;
   static Map<String, Object?>? _widget;
 
-  /// Une voiture ou une montre peut réveiller l'appli sans sa fenêtre : ce code
-  /// n'est alors pas encore relié, et l'appel sera refait plus tard.
+  /// Une voiture, une montre ou Android lui-même, au démarrage du téléphone,
+  /// peut réveiller l'appli sans sa fenêtre : ce code n'est alors pas encore
+  /// relié, et l'appel sera refait plus tard.
   static Future<T?> _try<T>(String method, [Object? args]) async {
     try {
       return await _channel.invokeMethod<T>(method, args);
@@ -60,6 +61,7 @@ abstract final class AndroidBridge {
   static Future<void> _attached() async {
     if (!_missed) return;
     _missed = false;
+    if (_strict) await _try<void>('strictButtons');
     if (_sound != null) await _try<void>('sound', _sound);
     if (_widget != null) await _try<void>('widget', _widget);
     final files = _files(await _try<List<Object?>>('takeShared'));
@@ -114,6 +116,13 @@ abstract final class AndroidBridge {
   /// Morceau montré par le widget de l'écran d'accueil.
   static void widget({String? title, String? artist, String? cover, required bool playing}) =>
       unawaited(_try<void>('widget', _widget = {'title': title, 'artist': artist, 'cover': cover, 'playing': playing}));
+
+  /// Touches d'un casque : « Pause » ne lance jamais la musique, « Lecture » ne
+  /// l'arrête jamais.
+  static void strictButtons() {
+    _strict = true;
+    unawaited(_try<void>('strictButtons'));
+  }
 
   /// Propose de poser le widget. Faux si l'écran d'accueil ne sait pas faire.
   static Future<bool> offerWidget() async => waiting = await _channel.invokeMethod<bool>('offerWidget') ?? false;

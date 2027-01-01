@@ -25,18 +25,22 @@ class MediaSession extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   static const _favorite = 'favori', _shuffle = 'aleatoire';
 
-  static Future<MediaSession> start(Player player) => AudioService.init(
-        builder: () => MediaSession(player),
-        config: AudioServiceConfig(
-          androidNotificationChannelId: Platform.isAndroid ? 'io.github.aarmad.fourmusic.lecture' : '4music',
-          androidNotificationChannelName: 'Lecture',
-          androidNotificationIcon: 'drawable/ic_notification',
-          notificationColor: const Color(0xff183447),
-          androidNotificationOngoing: true,
-          artDownscaleWidth: 640,
-          artDownscaleHeight: 640,
-        ),
-      );
+  static Future<MediaSession> start(Player player) async {
+    final session = await AudioService.init(
+      builder: () => MediaSession(player),
+      config: AudioServiceConfig(
+        androidNotificationChannelId: Platform.isAndroid ? 'io.github.aarmad.fourmusic.lecture' : '4music',
+        androidNotificationChannelName: 'Lecture',
+        androidNotificationIcon: 'drawable/ic_notification',
+        notificationColor: const Color(0xff183447),
+        androidNotificationOngoing: true,
+        artDownscaleWidth: 640,
+        artDownscaleHeight: 640,
+      ),
+    );
+    if (Platform.isAndroid) AndroidBridge.strictButtons();
+    return session;
+  }
 
   final Player player;
   Library get _library => player.library;
