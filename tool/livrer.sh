@@ -4,7 +4,9 @@
 #
 #   CLES=<dossier des clés> ISCC=<chemin d'ISCC.exe> bash tool/livrer.sh "Ce qui change" "Autre chose"
 #
-# Le numéro de version se change d'abord dans pubspec.yaml.
+# Le numéro de version se change d'abord dans pubspec.yaml. L'adresse du dossier
+# reste écrite dans l'appli : travailler dans une copie du dépôt placée hors du
+# dossier personnel, par exemple C:\dev.
 set -e
 cd "$(dirname "$0")/.."
 : "${CLES:?Donne le dossier des clés}" "${ISCC:?Donne le chemin d ISCC.exe}"
@@ -22,3 +24,11 @@ MSYS_NO_PATHCONV=1 "$ISCC" /Q "/DVersion=$version" installer/4music.iss
 
 "${DART:-dart}" run tool/version.dart signer "$CLES" livraison "$@"
 ls -l livraison
+
+# Rien de personnel ne doit partir avec l'appli.
+release=build/windows/x64/runner/Release
+nom="${USERNAME:-$USER}"
+if [ -n "$nom" ] && grep -a -i -l "$nom" "$release"/*.exe "$release"/*.dll "$release"/data/app.so; then
+  echo "Le nom « $nom » est écrit dans ces fichiers. Recommence depuis un dossier neutre."
+  exit 1
+fi
