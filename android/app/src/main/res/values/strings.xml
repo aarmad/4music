@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">4music</string>
+    <string name="widget">Morceau en cours et touches de lecture</string>
+    <string name="widget_vide">Ta musique</string>
+    <string name="lire">Lecture</string>
+    <string name="pause">Pause</string>
+    <string name="precedent">Précédent</string>
+    <string name="suivant">Suivant</string>
+</resources>

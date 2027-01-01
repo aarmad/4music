@@ -10,10 +10,14 @@ import 'package:just_audio/just_audio.dart';
 
 /// Un fichier à jouer. [key] est la place correspondante dans la file.
 class Sound {
-  const Sound(this.key, this.path);
+  const Sound(this.key, this.path, {this.length});
 
   final int key;
   final String path;
+
+  /// Durée lue dans le fichier. Windows, lui, arrondit celle des FLAC et le
+  /// lecteur préfère alors ne rien dire.
+  final Duration? length;
 }
 
 enum EngineState { idle, loading, ready, ended }
@@ -54,7 +58,7 @@ abstract interface class AudioEngine {
 class JustAudioEngine implements AudioEngine {
   /// [onSound] reçoit le numéro de la piste audio d'Android, que les égaliseurs
   /// du téléphone demandent.
-  JustAudioEngine({void Function(int id)? onSound}) {
+  JustAudioEngine({void Function(int id)? onSound}) : _onSound = onSound {
     if (Platform.isAndroid) {
       unawaited(AudioSession.instance.then((s) => s.configure(const AudioSessionConfiguration.music())));
     }
@@ -73,6 +77,7 @@ class JustAudioEngine implements AudioEngine {
   }
 
   final AudioPlayer _player = AudioPlayer();
+  final void Function(int id)? _onSound;
   late final List<StreamSubscription<Object?>> _subs;
   final _states = StreamController<EngineState>.broadcast();
   final _advanced = StreamController<int>.broadcast();
@@ -211,6 +216,8 @@ class JustAudioEngine implements AudioEngine {
   @override
   Future<void> play() async {
     _wanted = true;
+    // Avec un fondu, deux pistes se relaient : celle qu'on entend s'annonce.
+    if (Platform.isAndroid) if (_player.androidAudioSessionId case final id?) _onSound?.call(id);
     _opening ? _playing.add(true) : unawaited(_player.play());
   }
 

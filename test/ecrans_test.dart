@@ -21,6 +21,7 @@ import 'package:fourmusic/import/tags.dart';
 import 'package:fourmusic/player/play_queue.dart';
 import 'package:fourmusic/ui/actions.dart';
 import 'package:fourmusic/ui/add_page.dart';
+import 'package:fourmusic/ui/basics.dart';
 import 'package:fourmusic/ui/detail_page.dart';
 import 'package:fourmusic/ui/lyrics_edit_page.dart';
 import 'package:fourmusic/ui/nav.dart';
@@ -268,6 +269,10 @@ void main() {
     await t.close();
     openSheet<void>(t.context, const SettingsPage());
     await t.shot('reglages');
+    // Le choix s'allume sous le doigt.
+    await t.tap('6 s');
+    expect(t.tester.widget<Choice>(find.widgetWithText(Choice, '6 s')).on, isTrue);
+    await t.app.prefs.set('fondu', null);
     await t.close();
     await t.app.prefs.set('acoustid_refus', 'appli');
     openSheet<void>(t.context, const KeysPage());

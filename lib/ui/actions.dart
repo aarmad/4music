@@ -264,12 +264,12 @@ Future<void> pickFiles(BuildContext context) async {
   } else {
     final picked = await openFiles(
       acceptedTypeGroups: const [
-        XTypeGroup(label: 'Musique et paroles', extensions: Importer.extensions),
+        XTypeGroup(label: 'Musique, paroles, playlists', extensions: Importer.extensions),
         XTypeGroup(label: 'Tous les fichiers'),
       ],
       confirmButtonText: 'Ajouter',
     );
-    files = [for (final f in picked) Incoming.file(f.path)];
+    files = await Importer.expand([for (final f in picked) f.path]);
   }
   if (context.mounted) receiveFiles(context, files);
 }

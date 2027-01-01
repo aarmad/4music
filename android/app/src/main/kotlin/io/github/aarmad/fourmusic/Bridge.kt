@@ -36,12 +36,13 @@ object Bridge : MethodChannel.MethodCallHandler {
     private const val FILES = 4101
     private const val FOLDER = 4102
     private const val EQUALIZER = 4103
-    private val extensions = setOf("mp3", "flac", "lrc")
+    private val extensions = setOf("mp3", "flac", "lrc", "m3u", "m3u8")
 
     private val work = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
     private lateinit var app: Context
     private var activity: Activity? = null
+    private var engine: FlutterEngine? = null
     private var channel: MethodChannel? = null
 
     /** Piste audio du lecteur, zéro tant que rien n'a joué. */
@@ -55,12 +56,21 @@ object Bridge : MethodChannel.MethodCallHandler {
     private var early = emptyList<Map<String, String>>()
     private var ready = false
 
-    fun attach(owner: Activity, engine: FlutterEngine) {
-        app = owner.applicationContext
-        activity = owner
-        channel = MethodChannel(engine.dartExecutor.binaryMessenger, "io.github.aarmad.fourmusic/android")
+    /** Relie l'appli à son moteur, ouvert par sa fenêtre ou réveillé par une touche. */
+    fun attach(context: Context, with: FlutterEngine) {
+        app = context.applicationContext
+        if (context is Activity) activity = context
+        if (engine === with) return
+        engine = with
+        ready = false
+        channel = MethodChannel(with.dartExecutor.binaryMessenger, "io.github.aarmad.fourmusic/android")
             .also { it.setMethodCallHandler(this) }
+        // Dart peut tourner depuis un moment, réveillé par une voiture ou une montre.
+        channel?.invokeMethod("attached", null)
     }
+
+    /** Faux dans un programme qu'Android n'a réveillé que pour dessiner le widget. */
+    val awake get() = engine != null
 
     fun detach(owner: Activity) {
         if (activity === owner) activity = null
@@ -79,7 +89,7 @@ object Bridge : MethodChannel.MethodCallHandler {
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                     .putExtra(
                         Intent.EXTRA_MIME_TYPES,
-                        arrayOf("audio/*", "text/*", "application/octet-stream", "application/lrc", "application/x-lrc"),
+                        arrayOf("audio/*", "text/*", "application/octet-stream", "application/lrc", "application/x-lrc", "application/x-mpegurl", "application/vnd.apple.mpegurl"),
                     ),
             )
             "pickOne" -> pick(
@@ -117,6 +127,14 @@ object Bridge : MethodChannel.MethodCallHandler {
                 app.sendBroadcast(effects(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION))
                 result.success(null)
             }
+            "widget" -> {
+                val title = call.argument<String>("title")
+                val artist = call.argument<String>("artist")
+                val cover = call.argument<String>("cover")
+                PlayerWidget.show(app, title, artist, cover, call.argument<Boolean>("playing") == true)
+                result.success(null)
+            }
+            "offerWidget" -> result.success(PlayerWidget.offer(app))
             "equalizer" -> try {
                 // Android veut savoir qui demande : sans attendre de réponse, il refuse.
                 activity!!.startActivityForResult(effects(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL), EQUALIZER)

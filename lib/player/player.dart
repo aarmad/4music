@@ -254,7 +254,7 @@ class Player extends ChangeNotifier {
 
   Sound? _sound(QueueItem? item) {
     final t = item == null ? null : library.track(item.trackId);
-    return t == null ? null : Sound(item!.key, library.audioFile(t).path);
+    return t == null ? null : Sound(item!.key, library.audioFile(t).path, length: t.duration);
   }
 
   QueueItem? get _wanted => _sleepAtEnd ? null : queue.automaticNext;

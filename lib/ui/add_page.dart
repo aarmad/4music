@@ -123,11 +123,11 @@ class _Card extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Cover(t?.cover, size: 56, radius: 12.6, icon: item.source.isLyrics ? AppIcons.lyrics : AppIcons.note),
+          Cover(t?.cover, size: 56, radius: 12.6, icon: item.source.isLyrics ? AppIcons.lyrics : (item.source.isPlaylist ? AppIcons.queue : AppIcons.note)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t?.title ?? item.source.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Da.section),
+              Text(t?.title ?? item.playlist ?? item.source.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Da.section),
               Text(_state(t), maxLines: 1, overflow: TextOverflow.ellipsis, style: Da.text.copyWith(color: failed ? Da.alert : Da.w76)),
             ]),
           ),
@@ -158,7 +158,7 @@ class _Card extends StatelessWidget {
         ItemState.added => t == null ? 'Ajouté' : t.by,
         ItemState.known => 'Déjà dans ta bibliothèque',
         ItemState.restored => 'Sorti de la corbeille',
-        ItemState.attached => 'Paroles ajoutées',
+        ItemState.attached => item.message ?? 'Paroles ajoutées',
         ItemState.failed => item.message ?? 'Fichier illisible',
       };
 }

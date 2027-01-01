@@ -15,6 +15,7 @@ import '../core/text.dart';
 import '../data/library.dart';
 import '../lyrics/lrc.dart';
 import 'filename.dart';
+import 'm3u.dart';
 import 'tags.dart';
 
 /// Un fichier à ajouter : un chemin sur ordinateur, une adresse sur Android.
@@ -34,6 +35,7 @@ class Incoming {
 
   String get ext => p.extension(name).replaceFirst('.', '').toLowerCase();
   bool get isLyrics => ext == 'lrc';
+  bool get isPlaylist => ext == 'm3u' || ext == 'm3u8';
 }
 
 enum ItemState { waiting, working, added, known, restored, attached, failed }
@@ -47,6 +49,9 @@ class ImportItem {
   final Incoming? lyrics;
   ItemState state = ItemState.waiting;
   String? trackId, message;
+
+  /// Nom de la playlist reprise.
+  String? playlist;
 
   bool get isOver => state != ItemState.waiting && state != ItemState.working;
 }
@@ -68,15 +73,18 @@ class Importer extends ChangeNotifier {
   bool get busy => _busy;
   int get left => items.where((i) => !i.isOver).length;
 
-  static const extensions = ['mp3', 'flac', 'lrc'];
+  static const extensions = ['mp3', 'flac', 'lrc', 'm3u', 'm3u8'];
 
-  /// Développe les dossiers en fichiers. Ce qui n'est ni un MP3, ni un FLAC,
-  /// ni un `.lrc` y est ignoré ; un fichier choisi seul est toujours gardé.
+  /// Développe les dossiers en fichiers. Ce qui n'est ni de la musique, ni des
+  /// paroles, ni une playlist y est ignoré ; un fichier choisi seul est toujours
+  /// gardé, et une playlist choisie seule amène ses morceaux.
   static Future<List<Incoming>> expand(Iterable<String> paths) async {
     final out = <Incoming>[];
     for (final path in paths) {
       if (!await FileSystemEntity.isDirectory(path)) {
-        out.add(Incoming.file(path));
+        final f = Incoming.file(path);
+        if (f.isPlaylist) out.addAll(await _inside(f));
+        out.add(f);
         continue;
       }
       final found = <String>[];
@@ -91,6 +99,19 @@ class Importer extends ChangeNotifier {
       out.addAll(found.map(Incoming.file));
     }
     return out;
+  }
+
+  static Future<List<Incoming>> _inside(Incoming list) async {
+    try {
+      final text = decodeText(await File(list.path!).readAsBytes());
+      return [
+        for (final line in parseM3u(text).lines)
+          if (placeOf(line.path, list.folder!) case final path? when File(path).existsSync())
+            if (Incoming.file(path) case final f when !f.isLyrics && !f.isPlaylist) f,
+      ];
+    } on FileSystemException {
+      return const [];
+    }
   }
 
   static String _base(String name) {
@@ -111,15 +132,16 @@ class Importer extends ChangeNotifier {
     final used = <Incoming>{};
     final made = <ImportItem>[];
     for (final f in files) {
-      if (f.isLyrics) continue;
+      if (f.isLyrics || f.isPlaylist) continue;
       final base = _base(f.name), others = any[base];
       final pair = near[(f.folder, base)] ?? _sidecar(f) ?? (others?.length == 1 ? others!.single : null);
       if (pair != null) used.add(pair);
       made.add(ImportItem(f, pair));
     }
-    // Les paroles seules passent en dernier : leur morceau vient peut-être
-    // d'être ajouté.
+    // Les paroles seules et les playlists passent en dernier : leurs morceaux
+    // viennent peut-être d'être ajoutés.
     made.addAll([for (final l in files) if (l.isLyrics && !used.contains(l)) ImportItem(l)]);
+    made.addAll([for (final l in files) if (l.isPlaylist) ImportItem(l)]);
     items.addAll(made);
     notifyListeners();
     if (_busy) {
@@ -166,6 +188,8 @@ class Importer extends ChangeNotifier {
     try {
       if (item.source.isLyrics) {
         await _attach(item, temp);
+      } else if (item.source.isPlaylist) {
+        await _playlist(item);
       } else {
         await _track(item, temp);
       }
@@ -274,16 +298,51 @@ class Importer extends ChangeNotifier {
     final same = [for (final t in library.tracks) if (_base(t.originalName) == base) t.id];
     if (same.length == 1) return same.single;
     final guess = guessFromName(name);
-    for (final (title, artist) in [(lyrics.tags['ti'], lyrics.tags['ar']), (guess.title, guess.artist)]) {
-      if (title == null) continue;
-      final t = fold(title), a = artist == null ? null : fold(mainArtist(artist));
-      final hits = [
-        for (final x in library.tracks)
-          if (fold(x.title) == t && (a == null || fold(x.by).contains(a))) x.id,
-      ];
-      if (hits.length == 1) return hits.single;
+    return _titled(lyrics.tags['ti'], lyrics.tags['ar']) ?? _titled(guess.title, guess.artist);
+  }
+
+  /// Le seul morceau qui porte ce titre, et cet artiste s'il est connu.
+  String? _titled(String? title, String? artist) {
+    if (title == null) return null;
+    final t = fold(title), a = artist == null ? null : fold(mainArtist(artist));
+    final hits = [
+      for (final x in library.tracks)
+        if (fold(x.title) == t && (a == null || fold(x.by).contains(a))) x.id,
+    ];
+    return hits.length == 1 ? hits.single : null;
+  }
+
+  /// Refait une playlist d'un autre lecteur, avec les morceaux retrouvés.
+  Future<void> _playlist(ImportItem item) async {
+    final src = item.source, list = parseM3u(await readText(src));
+    String key(String path) => p.normalize(path).toLowerCase();
+    // L'emplacement exact d'abord, puis le nom du fichier, puis le titre.
+    final here = {
+      for (final i in items)
+        if (i.trackId != null && !i.source.isLyrics) key(i.source.path ?? p.join(i.source.folder ?? '', i.source.name)): i.trackId!,
+    };
+    final named = <String, List<String>>{};
+    for (final t in library.tracks) {
+      (named[_base(t.originalName)] ??= []).add(t.id);
     }
-    return null;
+    final found = <String>[];
+    for (final line in list.lines) {
+      final path = placeOf(line.path, src.folder ?? ''), same = named[_base(line.path.split(RegExp(r'[\\/]')).last)];
+      final guess = line.label == null ? null : guessFromName(line.label!);
+      final id = (path == null ? null : here[key(path)]) ?? (same?.length == 1 ? same!.single : _titled(guess?.title, guess?.artist));
+      if (id != null) found.add(id);
+    }
+    if (found.isEmpty) {
+      item.state = ItemState.failed;
+      item.message = 'Aucun de ses morceaux ici';
+      return;
+    }
+    final name = item.playlist = list.name ?? p.basenameWithoutExtension(src.name);
+    // Reprise une seconde fois, elle se complète au lieu de se répéter.
+    final old = library.playlists.where((l) => fold(l.name) == fold(name)).firstOrNull;
+    old == null ? await library.createPlaylist(name, found) : await library.addToPlaylist(old.id, found);
+    item.message = 'Playlist · ${count(found.length, 'titre')}${found.length < list.lines.length ? ' sur ${list.lines.length}' : ''}';
+    item.state = ItemState.attached;
   }
 }
 

@@ -17,6 +17,7 @@ import '../infos/worker.dart';
 import '../platform/android.dart';
 import '../platform/desktop.dart';
 import '../player/engine.dart';
+import '../player/fade_engine.dart';
 import '../player/media_session.dart';
 import '../player/player.dart';
 import '../update/updater.dart';
@@ -44,7 +45,7 @@ class Services {
     final library = await Library.open(db, where);
     final prefs = Prefs(db);
     await prefs.load();
-    final player = Player(library, prefs, engine ?? JustAudioEngine(onSound: AndroidBridge.sound));
+    final player = Player(library, prefs, engine ?? FadeEngine(() => JustAudioEngine(onSound: AndroidBridge.sound), () => Duration(seconds: prefs.fade)));
     final importer = Importer(library, copyUri: AndroidBridge.copy);
     var version = '1.0.0', build = 1;
     try {

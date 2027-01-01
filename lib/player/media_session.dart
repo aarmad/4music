@@ -12,6 +12,7 @@ import '../core/text.dart';
 import '../data/database.dart';
 import '../data/library.dart';
 import '../data/mixes.dart';
+import '../platform/android.dart';
 import 'engine.dart';
 import 'play_queue.dart';
 import 'player.dart';
@@ -55,8 +56,19 @@ class MediaSession extends BaseAudioHandler with QueueHandler, SeekHandler {
     );
   }
 
+  String? _drawn;
+
+  /// Tient à jour le widget de l'écran d'accueil.
+  void _widget(Track? t) {
+    final now = t == null ? '' : '${t.title}|${t.by}|${t.cover}|${player.playing}';
+    if (now == _drawn) return;
+    _drawn = now;
+    AndroidBridge.widget(title: t?.title, artist: t?.by, cover: t == null ? null : _library.cover(t.cover)?.path, playing: player.playing);
+  }
+
   void _refresh() {
     final t = player.current;
+    if (Platform.isAndroid) _widget(t);
     if (t == null) {
       if (_shown != null) {
         _shown = null;

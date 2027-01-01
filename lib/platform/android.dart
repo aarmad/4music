@@ -17,15 +17,53 @@ abstract final class AndroidBridge {
           if (f case {'name': final String name, 'uri': final String uri}) Incoming(name, uri: uri, folder: f['folder'] as String?, play: f['play'] != null),
       ];
 
+  /// Bords transparents et icônes claires. Sans fenêtre, Android ne répond pas :
+  /// il ne faut donc jamais attendre ces réglages.
+  static void dress() {
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Color(0x00000000),
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: Color(0x00000000),
+      systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarContrastEnforced: false,
+    ));
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  }
+
   /// Écoute les morceaux envoyés à l'appli par « Partager » ou « Ouvrir avec ».
   static Future<Stream<List<Incoming>>> listen() async {
     if (!Platform.isAndroid) return const Stream.empty();
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'shared') _shared.add(_files(call.arguments));
+      if (call.method == 'attached') await _attached();
     });
-    final early = _files(await _channel.invokeMethod<List<Object?>>('takeShared'));
+    final early = _files(await _try<List<Object?>>('takeShared'));
     if (early.isNotEmpty) scheduleMicrotask(() => _shared.add(early));
     return _shared.stream;
+  }
+
+  static bool _missed = false;
+  static int? _sound;
+  static Map<String, Object?>? _widget;
+
+  /// Une voiture ou une montre peut réveiller l'appli sans sa fenêtre : ce code
+  /// n'est alors pas encore relié, et l'appel sera refait plus tard.
+  static Future<T?> _try<T>(String method, [Object? args]) async {
+    try {
+      return await _channel.invokeMethod<T>(method, args);
+    } on MissingPluginException {
+      _missed = true;
+      return null;
+    }
+  }
+
+  static Future<void> _attached() async {
+    if (!_missed) return;
+    _missed = false;
+    if (_sound != null) await _try<void>('sound', _sound);
+    if (_widget != null) await _try<void>('widget', _widget);
+    final files = _files(await _try<List<Object?>>('takeShared'));
+    if (files.isNotEmpty) _shared.add(files);
   }
 
   /// Vrai quand un écran d'Android demandé par l'appli la couvre : choix de
@@ -69,7 +107,16 @@ abstract final class AndroidBridge {
   static Future<bool> metered() async => await _channel.invokeMethod<bool>('metered') ?? false;
 
   /// Annonce la piste audio aux égaliseurs du téléphone.
-  static void sound(int id) => unawaited(_channel.invokeMethod<void>('sound', id));
+  static void sound(int id) {
+    if (id != _sound) unawaited(_try<void>('sound', _sound = id));
+  }
+
+  /// Morceau montré par le widget de l'écran d'accueil.
+  static void widget({String? title, String? artist, String? cover, required bool playing}) =>
+      unawaited(_try<void>('widget', _widget = {'title': title, 'artist': artist, 'cover': cover, 'playing': playing}));
+
+  /// Propose de poser le widget. Faux si l'écran d'accueil ne sait pas faire.
+  static Future<bool> offerWidget() async => waiting = await _channel.invokeMethod<bool>('offerWidget') ?? false;
 
   /// Ouvre l'égaliseur du téléphone. Faux s'il n'en a pas.
   static Future<bool> equalizer() async => waiting = await _channel.invokeMethod<bool>('equalizer') ?? false;

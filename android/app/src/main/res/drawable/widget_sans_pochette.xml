@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="#FF323B42" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+    <item android:bottom="15dp" android:drawable="@drawable/ic_note" android:left="15dp" android:right="15dp" android:top="15dp" />
+</layer-list>

@@ -64,6 +64,9 @@ class Prefs extends ChangeNotifier {
   /// À la fin de la file, continue avec des morceaux proches.
   bool get endless => flag('lecture_continue', or: true);
 
+  /// Fondu entre deux morceaux, en secondes. Zéro : aucun.
+  int get fade => (int.tryParse(_values['fondu'] ?? '') ?? 0).clamp(0, 12);
+
   /// Installe les mises à jour toutes seules.
   bool get autoUpdate => flag('maj_auto', or: true);
 

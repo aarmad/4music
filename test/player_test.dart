@@ -11,6 +11,7 @@ import 'package:fourmusic/data/prefs.dart';
 import 'package:fourmusic/import/importer.dart';
 import 'package:fourmusic/import/tags.dart';
 import 'package:fourmusic/player/engine.dart';
+import 'package:fourmusic/player/fade_engine.dart';
 import 'package:fourmusic/player/play_queue.dart';
 import 'package:fourmusic/player/player.dart';
 
@@ -186,6 +187,26 @@ void main() {
     player.sleepIn(const Duration(minutes: 5));
     player.sleepIn(null);
     expect(player.sleeping, isFalse);
+  });
+
+  test('fondu enchaîné : la file et les écoutes suivent', () async {
+    final made = <FakeEngine>[];
+    final fade = FadeEngine(() {
+      made.add(FakeEngine()..duration = const Duration(seconds: 200));
+      return made.last;
+    }, () => const Duration(seconds: 1));
+    final both = Player(library, prefs, fade, random: math.Random(3), now: () => clock);
+    await both.playAll([for (final t in ['A', 'B', 'C']) await track(t)], index: 0);
+    made.first.run(const Duration(seconds: 196));
+    await pumpEventQueue();
+    made.first.run(const Duration(seconds: 3));
+    await pumpEventQueue();
+    expect((both.current?.title, both.playing), ('B', true));
+    expect(made.first.playing && made.last.playing, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    expect(made.first.state, EngineState.idle);
+    expect([for (final h in await library.history()) library.track(h.trackId)?.title], ['A']);
+    await both.dispose();
   });
 
   test('un fichier illisible est sauté, plusieurs arrêtent la lecture', () async {

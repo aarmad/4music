@@ -72,3 +72,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Déjà dans l'appli avec audio_service : ici, seulement pour compiler.
+    compileOnly("androidx.media:media:1.7.0")
+}

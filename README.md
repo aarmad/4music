@@ -9,7 +9,8 @@ On ajoute un MP3 ou un FLAC, l'appli s'occupe du reste. Projet privé, sans serv
 - **Ajout** : fichiers, dossiers entiers, glisser-déposer, « Partager » et « Ouvrir avec ». L'appli garde sa propre copie, les fichiers d'origine ne sont jamais modifiés.
 - **Infos et pochettes** : lues dans le fichier, puis cherchées avec AcoustID, MusicBrainz et la Cover Art Archive. Tout se corrige à la main.
 - **Paroles** : fichier `.lrc`, puis LRCLIB. Elles défilent ligne par ligne et se décalent.
-- **Lecteur** : bibliothèque, recherche, playlists, file d'attente, mix, favoris, historique, minuteur, volume égal, enchaînement sans blanc, écran verrouillé et touches multimédia.
+- **Playlists des autres lecteurs** : un fichier `.m3u` ou `.m3u8` est refait avec les morceaux retrouvés.
+- **Lecteur** : bibliothèque, recherche, playlists, file d'attente, mix, favoris, historique, minuteur, volume égal, enchaînement sans blanc ou en fondu, écran verrouillé, touches multimédia, widget et égaliseur du téléphone.
 - **Mises à jour** : l'appli se met à jour seule depuis les versions publiées ici. Elle vérifie leur signature avant de les installer.
 
 À venir : synchro entre appareils par Google Drive, puis paroles calées sur le PC avec WhisperX.

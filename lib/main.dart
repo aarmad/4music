@@ -11,12 +11,13 @@ import 'package:material_ui/material_ui.dart';
 import 'app/app.dart';
 import 'app/services.dart';
 import 'core/paths.dart';
+import 'platform/android.dart';
 import 'platform/desktop.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   _licences();
-  if (Platform.isAndroid) await _phone();
+  if (Platform.isAndroid) AndroidBridge.dress();
 
   AppPaths? paths;
   void note(Object e, StackTrace? s) {
@@ -42,22 +43,6 @@ Future<void> main(List<String> args) async {
     if (kReleaseMode) Timer(const Duration(seconds: 8), () => unawaited(services.updater.start()));
     return services;
   }));
-}
-
-/// Bords transparents, icônes claires, et téléphone tenu droit.
-Future<void> _phone() async {
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Color(0x00000000),
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: Color(0x00000000),
-    systemNavigationBarIconBrightness: Brightness.light,
-    systemNavigationBarContrastEnforced: false,
-  ));
-  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-  final view = PlatformDispatcher.instance.views.first;
-  if (view.physicalSize.shortestSide / view.devicePixelRatio < 600) {
-    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  }
 }
 
 /// Journal des erreurs, sur l'appareil seulement et jamais envoyé.

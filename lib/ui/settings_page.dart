@@ -34,6 +34,11 @@ class SettingsPage extends StatelessWidget {
     if (!found && context.mounted) Toast.show(context, 'Ce téléphone n\'a pas d\'égaliseur');
   }
 
+  static Future<void> _widget(BuildContext context) async {
+    final found = await AndroidBridge.offerWidget();
+    if (!found && context.mounted) Toast.show(context, 'Pose-le depuis l\'écran d\'accueil');
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([context.prefs, context.library]),
@@ -45,7 +50,11 @@ class SettingsPage extends StatelessWidget {
               SettingsCard('Lecture', [
                 SwitchRow('Volume égal', on: prefs.evenVolume, onChanged: (v) => prefs.setFlag('volume_egal', v)),
                 SwitchRow('Continuer après la file', on: prefs.endless, onChanged: (v) => prefs.setFlag('lecture_continue', v)),
-                if (Platform.isAndroid) LinkRow(AppIcons.sliders, 'Égaliseur', '', () => unawaited(_equalizer(context))),
+                _FadeRow(prefs.fade),
+                if (Platform.isAndroid) ...[
+                  LinkRow(AppIcons.sliders, 'Égaliseur', '', () => unawaited(_equalizer(context))),
+                  LinkRow(AppIcons.phone, 'Widget d\'accueil', '', () => unawaited(_widget(context))),
+                ],
               ]),
               const SizedBox(height: 12),
               SettingsCard('Recherches en ligne', [
@@ -138,6 +147,28 @@ class SettingsCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (title != null) Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 6), child: Text(title!, style: Da.section)),
           ...children,
+        ]),
+      );
+}
+
+/// Durée du fondu : quelques valeurs, toutes visibles.
+class _FadeRow extends StatelessWidget {
+  const _FadeRow(this.now);
+
+  final int now;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Fondu enchaîné', style: Da.text),
+          const SizedBox(height: 10),
+          Row(children: [
+            for (final (i, s) in const [0, 3, 6, 12].indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(child: Choice(s == 0 ? 'Non' : '$s s', grow: true, on: now == s, onTap: () => context.prefs.set('fondu', '$s'))),
+            ],
+          ]),
         ]),
       );
 }

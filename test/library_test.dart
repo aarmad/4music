@@ -130,6 +130,24 @@ void main() {
       expect(library.paths.temp.listSync(), isEmpty);
     });
 
+    test('une playlist d\'un autre lecteur est refaite', () async {
+      fixture('v23.mp3').renameSync(p.join(source().path, 'un.mp3'));
+      fixture('v24.mp3').renameSync(p.join(source().path, 'deux.mp3'));
+      final list = File(p.join(source().path, 'Été.m3u8'))..writeAsStringSync('\ufeff#EXTM3U\r\n#EXTINF:12,X\r\n.\\deux.mp3\r\n\r\nun.mp3\r\nparti.mp3\r\nhttp://radio.test/a.mp3\r\n');
+      // Choisie seule, elle amène ses morceaux.
+      final found = await Importer.expand([list.path]);
+      expect(found.map((f) => f.name), ['deux.mp3', 'un.mp3', 'Été.m3u8']);
+      final importer = Importer(library);
+      final done = await importer.add(found.reversed.toList());
+      expect((done.last.playlist, done.last.message), ('Été', 'Playlist · 2 titres sur 4'));
+      String order() => library.playlists.single.tracks.map((t) => t.originalName).join(' ');
+      expect(order(), 'deux.mp3 un.mp3');
+      // Une seconde fois, depuis un autre dossier : par le nom, sans doublon.
+      final again = await Importer(library).add([Incoming.file((File(p.join(source().path, 'b', 'été.m3u'))..createSync(recursive: true)..writeAsStringSync('#PLAYLIST:été\n/Musique/un.mp3\n')).path)]);
+      expect(again.single.state, ItemState.attached);
+      expect(order(), 'deux.mp3 un.mp3');
+    });
+
     test('un dossier est parcouru, le reste est ignoré', () async {
       final deep = Directory(p.join(source().path, 'Album', 'Disque 1'))..createSync(recursive: true);
       fixture('v23.mp3').renameSync(p.join(deep.path, '1.mp3'));
