@@ -672,13 +672,13 @@ class Player : public std::enable_shared_from_this<Player> {
     return event;
   }
 
-  // Windows arrondit la durée des FLAC à la seconde du dessous. Une durée ronde
-  // n'est donc pas donnée : l'appli garde celle lue dans le fichier.
+  // Toujours donnée, même si Windows arrondit celle des FLAC : sans elle,
+  // just_audio garderait celle du morceau d'avant.
   static std::optional<int64_t> Length(const MediaPlaybackItem& item) {
     const auto length = item.Source().Duration();
     if (!length) return std::nullopt;
     const auto micro = Micro(length.Value());
-    if (micro <= 0 || micro % 1'000'000 == 0) return std::nullopt;
+    if (micro <= 0) return std::nullopt;
     return micro;
   }
 

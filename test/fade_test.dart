@@ -42,18 +42,6 @@ void main() {
     expect(advanced, [2]);
   });
 
-  fading('la durée lue dans le fichier sert quand le lecteur se tait', (t) async {
-    await fade.open(const Sound(1, 'un', length: Duration(seconds: 30)), two, play: true);
-    made.first
-      ..duration = null
-      ..run(const Duration(seconds: 21));
-    await t.pump();
-    made.first.run(const Duration(seconds: 4));
-    await t.pump();
-    expect(advanced, [2]);
-    await fade.pause();
-  });
-
   fading('les deux morceaux se croisent', (t) async {
     await fade.setVolume(.8);
     await fade.open(one, two, play: true);

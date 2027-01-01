@@ -29,8 +29,8 @@ class FadeEngine implements AudioEngine {
   final _positions = StreamController<Duration>.broadcast();
   final _errors = StreamController<String>.broadcast();
 
-  /// Morceau en cours, morceau suivant, et celui que le lecteur connaît déjà.
-  Sound? _current, _next, _handed;
+  /// Morceau suivant, et celui que le lecteur en cours connaît déjà.
+  Sound? _next, _handed;
   bool _handing = false;
 
   /// Morceau demandé au lecteur en réserve, et s'il a fini de l'ouvrir.
@@ -60,9 +60,7 @@ class FadeEngine implements AudioEngine {
         if (mine()) _states.add(s);
       }),
       e.advanced.listen((key) {
-        if (!mine()) return;
-        _current = [_handed, _next].where((s) => s?.key == key).firstOrNull;
-        _advanced.add(key);
+        if (mine()) _advanced.add(key);
       }),
       e.errors.listen((m) {
         if (mine()) _errors.add(m);
@@ -99,7 +97,7 @@ class FadeEngine implements AudioEngine {
     _positions.add(at);
     // Le réglage a pu changer en cours de morceau.
     if (!identical(_handed, _fades ? null : _next)) unawaited(_hand());
-    final next = _next, total = _now.duration ?? _current?.length;
+    final next = _next, total = _now.duration;
     if (next == null || !_fades || total == null || !_now.playing || _ramp != null || _handing) return;
     // Un morceau très court garde l'essentiel pour lui.
     final wish = _wish(), fade = wish < total ~/ 3 ? wish : total ~/ 3, left = total - at;
@@ -140,7 +138,6 @@ class FadeEngine implements AudioEngine {
 
   void _cross(Duration time) {
     final fresh = _other!, key = _next!.key;
-    _current = _next;
     _other = _now;
     _now = fresh;
     _next = _handed = _asked = null;
@@ -172,7 +169,6 @@ class FadeEngine implements AudioEngine {
   Future<void> open(Sound now, Sound? next, {Duration at = Duration.zero, required bool play}) {
     _finish();
     _forget();
-    _current = now;
     _next = next;
     _handed = _fades ? null : next;
     return _now.open(now, _handed, at: at, play: play);
@@ -210,7 +206,7 @@ class FadeEngine implements AudioEngine {
   Future<void> stop() {
     _finish();
     _forget();
-    _current = _next = _handed = null;
+    _next = _handed = null;
     return _now.stop();
   }
 

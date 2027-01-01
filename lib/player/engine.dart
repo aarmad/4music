@@ -15,8 +15,7 @@ class Sound {
   final int key;
   final String path;
 
-  /// Durée lue dans le fichier. Windows, lui, arrondit celle des FLAC et le
-  /// lecteur préfère alors ne rien dire.
+  /// Durée lue dans le fichier.
   final Duration? length;
 }
 
@@ -84,8 +83,8 @@ class JustAudioEngine implements AudioEngine {
   final _errors = StreamController<String>.broadcast();
   final _playing = StreamController<bool>.broadcast();
 
-  /// Clés des morceaux donnés au lecteur, dans l'ordre.
-  final List<int> _keys = [];
+  /// Morceaux donnés au lecteur, dans l'ordre.
+  final List<Sound> _given = [];
   int _at = 0;
   EngineState _state = EngineState.idle;
   bool _opening = false;
@@ -122,7 +121,15 @@ class JustAudioEngine implements AudioEngine {
   @override
   Duration get position => _player.position;
   @override
-  Duration? get duration => _player.duration;
+  Duration? get duration {
+    // Le lecteur en est encore au morceau d'avant.
+    if (_opening || _at >= _given.length) return null;
+    final Sound(:path, :length) = _given[_at];
+    // Windows arrondit les FLAC à la seconde du dessous.
+    final exact = Platform.isWindows && path.endsWith('.flac') && length != null && length > Duration.zero;
+    return exact ? length : _player.duration;
+  }
+
   @override
   late final Stream<Duration> positions = _player.createPositionStream(
     steps: 1200,
@@ -131,9 +138,9 @@ class JustAudioEngine implements AudioEngine {
   );
 
   void _onIndex(int? index) {
-    if (index == null || _opening || index <= _at || index >= _keys.length) return;
+    if (index == null || _opening || index <= _at || index >= _given.length) return;
     _at = index;
-    _advanced.add(_keys[index]);
+    _advanced.add(_given[index].key);
   }
 
   void _onEvent(PlaybackEvent e) {
@@ -164,10 +171,10 @@ class JustAudioEngine implements AudioEngine {
     return _queued(() async {
       // Plusieurs « suivant » de suite : seul le dernier morceau est chargé.
       if (mine != _asked) return;
-      _keys
+      _given
         ..clear()
-        ..add(now.key);
-      if (next != null) _keys.add(next.key);
+        ..add(now);
+      if (next != null) _given.add(next);
       _at = 0;
       try {
         // La lecture tient d'un morceau à l'autre. Pour ouvrir sans jouer, il
@@ -203,12 +210,12 @@ class JustAudioEngine implements AudioEngine {
   @override
   Future<void> setNext(Sound? next) => _queued(() async {
         final index = _player.currentIndex ?? _at;
-        if (_keys.length > index + 1) {
-          await _player.removeAudioSourceRange(index + 1, _keys.length);
-          _keys.removeRange(index + 1, _keys.length);
+        if (_given.length > index + 1) {
+          await _player.removeAudioSourceRange(index + 1, _given.length);
+          _given.removeRange(index + 1, _given.length);
         }
         if (next != null) {
-          _keys.add(next.key);
+          _given.add(next);
           await _player.addAudioSource(_source(next));
         }
       });
@@ -241,7 +248,7 @@ class JustAudioEngine implements AudioEngine {
     _asked++;
     _wanted = _opening = false;
     return _queued(() async {
-      _keys.clear();
+      _given.clear();
       _at = 0;
       await _player.stop();
       await _player.clearAudioSources();
