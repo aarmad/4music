@@ -203,7 +203,11 @@ class LabeledField extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 46),
         decoration: BoxDecoration(color: Da.w10, borderRadius: BorderRadius.circular(16)),
         child: Row(children: [
-          SizedBox(width: label.length > 9 ? 158 : 74, child: Padding(padding: const EdgeInsets.only(left: 16), child: Text(label, style: Da.text.copyWith(color: Da.w76)))),
+          Container(
+            width: label.length > 9 ? 158 : 74,
+            padding: const EdgeInsets.only(left: 16, right: 4),
+            child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(label, style: Da.text.copyWith(color: Da.w76))),
+          ),
           Expanded(
             child: Semantics(
               label: label,
@@ -501,10 +505,12 @@ class _ManyPageState extends State<ManyPage> {
         Row(children: [
           if (_cover == null) Mosaic(covers, size: 124) else ClipRRect(borderRadius: BorderRadius.circular(27.9), child: Image.memory(_cover!, width: 124, height: 124, fit: BoxFit.cover)),
           const SizedBox(width: 18),
-          WordButton('Changer la pochette', height: 42, grow: false, onTap: () async {
-            final data = await pickImage(context);
-            if (data != null && mounted) setState(() => _cover = data);
-          }),
+          Flexible(
+            child: WordButton('Changer la pochette', height: 42, grow: false, onTap: () async {
+              final data = await pickImage(context);
+              if (data != null && mounted) setState(() => _cover = data);
+            }),
+          ),
         ]),
         const SizedBox(height: 18),
         Surface(

@@ -29,7 +29,7 @@ abstract final class AndroidBridge {
   }
 
   /// Vrai quand un écran d'Android demandé par l'appli la couvre : choix de
-  /// fichiers, ou accord pour une mise à jour.
+  /// fichiers, égaliseur, ou accord pour une mise à jour.
   static bool waiting = false;
 
   static Future<List<Incoming>> _pick(String method, [Object? args]) async {
@@ -67,6 +67,12 @@ abstract final class AndroidBridge {
 
   /// Vrai sur une connexion payante au volume, comme la 4G.
   static Future<bool> metered() async => await _channel.invokeMethod<bool>('metered') ?? false;
+
+  /// Annonce la piste audio aux égaliseurs du téléphone.
+  static void sound(int id) => unawaited(_channel.invokeMethod<void>('sound', id));
+
+  /// Ouvre l'égaliseur du téléphone. Faux s'il n'en a pas.
+  static Future<bool> equalizer() async => waiting = await _channel.invokeMethod<bool>('equalizer') ?? false;
 
   /// Installe un APK déjà vérifié : avec l'écran d'Android si [ask], qui propose
   /// ensuite de rouvrir l'appli, sinon sans rien montrer.

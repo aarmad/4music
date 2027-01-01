@@ -131,11 +131,18 @@ class _TracksPageState extends State<TracksPage> {
               const SizedBox(height: 12),
               if (!searching) ...[
                 Row(children: [
-                  for (final (k, name) in [(_Kind.tracks, 'Titres'), (_Kind.albums, 'Albums'), (_Kind.artists, 'Artistes')]) ...[
-                    Choice(name, on: _kind == k, onTap: () => setState(() => _kind = k)),
-                    const SizedBox(width: 8),
-                  ],
-                  const Spacer(),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        for (final (k, name) in [(_Kind.tracks, 'Titres'), (_Kind.albums, 'Albums'), (_Kind.artists, 'Artistes')]) ...[
+                          Choice(name, on: _kind == k, onTap: () => setState(() => _kind = k)),
+                          const SizedBox(width: 8),
+                        ],
+                      ]),
+                    ),
+                  ),
                   if (_kind == _Kind.tracks && list.isNotEmpty) ...[
                     RoundButton(AppIcons.shuffle, label: 'Aléatoire', size: 38, onTap: () => context.player.playAll(list, origin: 'Tous les titres', shuffled: true)),
                     const SizedBox(width: 8),
@@ -206,7 +213,7 @@ class _TracksPageState extends State<TracksPage> {
           title([if (artists.isNotEmpty) 'Artistes', if (albums.isNotEmpty) 'Albums', if (lists.isNotEmpty) 'Playlists'].join(' et ')),
           SliverToBoxAdapter(
             child: SizedBox(
-              height: 158,
+              height: 108 + GroupTile.below(context),
               child: ListView(scrollDirection: Axis.horizontal, children: [
                 for (final a in artists.take(12))
                   _found(a.name, 'Artiste', Cover(a.cover, size: 104, icon: AppIcons.artist), () => context.nav.push(DetailPage.artist(a.name)), (at) => showGroupMenu(context, a.name, a.tracks, at: at)),
@@ -253,7 +260,7 @@ class TileGrid extends StatelessWidget {
         return SoftEdges(child: GridView.builder(
           controller: controller,
           padding: padding + const EdgeInsets.only(bottom: 72),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: gap, mainAxisSpacing: gap, mainAxisExtent: size + 50),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: gap, mainAxisSpacing: gap, mainAxisExtent: size + GroupTile.below(context)),
           itemCount: length,
           itemBuilder: (context, i) => tile(context, i, size),
         ));

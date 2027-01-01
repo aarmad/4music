@@ -52,7 +52,9 @@ abstract interface class AudioEngine {
 /// le suivant d'après… Rien n'est retiré avant le morceau en cours, ce qui
 /// évite tout décalage de numéro au moment d'un enchaînement.
 class JustAudioEngine implements AudioEngine {
-  JustAudioEngine() {
+  /// [onSound] reçoit le numéro de la piste audio d'Android, que les égaliseurs
+  /// du téléphone demandent.
+  JustAudioEngine({void Function(int id)? onSound}) {
     if (Platform.isAndroid) {
       unawaited(AudioSession.instance.then((s) => s.configure(const AudioSessionConfiguration.music())));
     }
@@ -63,6 +65,10 @@ class JustAudioEngine implements AudioEngine {
       _player.playingStream.listen((p) {
         if (!_opening) _playing.add(p);
       }),
+      if (Platform.isAndroid && onSound != null)
+        _player.androidAudioSessionIdStream.listen((id) {
+          if (id != null) onSound(id);
+        }),
     ];
   }
 

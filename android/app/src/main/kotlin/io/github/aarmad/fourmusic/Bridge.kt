@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.media.audiofx.AudioEffect
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
@@ -34,6 +35,7 @@ import java.util.concurrent.Executors
 object Bridge : MethodChannel.MethodCallHandler {
     private const val FILES = 4101
     private const val FOLDER = 4102
+    private const val EQUALIZER = 4103
     private val extensions = setOf("mp3", "flac", "lrc")
 
     private val work = Executors.newFixedThreadPool(2)
@@ -41,6 +43,9 @@ object Bridge : MethodChannel.MethodCallHandler {
     private lateinit var app: Context
     private var activity: Activity? = null
     private var channel: MethodChannel? = null
+
+    /** Piste audio du lecteur, zéro tant que rien n'a joué. */
+    private var sound = 0
 
     /** Réponse attendue par Dart pendant qu'un choix est à l'écran. */
     private var choosing: MethodChannel.Result? = null
@@ -107,6 +112,18 @@ object Bridge : MethodChannel.MethodCallHandler {
             "metered" -> result.success(
                 (app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered,
             )
+            "sound" -> {
+                sound = call.arguments as Int
+                app.sendBroadcast(effects(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION))
+                result.success(null)
+            }
+            "equalizer" -> try {
+                // Android veut savoir qui demande : sans attendre de réponse, il refuse.
+                activity!!.startActivityForResult(effects(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL), EQUALIZER)
+                result.success(true)
+            } catch (e: ActivityNotFoundException) {
+                result.success(false)
+            }
             "install" -> {
                 val file = File(call.argument<String>("path")!!)
                 if (call.argument<Boolean>("ask") == true) show(file, result) else install(file, result)
@@ -114,6 +131,12 @@ object Bridge : MethodChannel.MethodCallHandler {
             else -> result.notImplemented()
         }
     }
+
+    /** Demande aux égaliseurs du téléphone, pour la piste audio de l'appli. */
+    private fun effects(action: String) = Intent(action)
+        .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sound)
+        .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, app.packageName)
+        .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
 
     // --- Fichiers ---------------------------------------------------------------
 

@@ -348,7 +348,7 @@ class AlbumRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: size + 54,
+        height: size + 4 + GroupTile.below(context),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: EdgeInsets.symmetric(horizontal: edge),
@@ -386,6 +386,9 @@ class GroupTile extends StatelessWidget {
   final VoidCallback onTap;
   final void Function(Offset? at)? onMenu;
   final double size;
+
+  /// Hauteur du nom et du détail sous l'image, selon la taille des textes.
+  static double below(BuildContext context) => 10.8 + 2.8 * MediaQuery.textScalerOf(context).scale(Da.text.fontSize!);
 
   @override
   Widget build(BuildContext context) => Tap(

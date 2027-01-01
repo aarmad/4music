@@ -167,7 +167,7 @@ class _Podium extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 158,
+        height: 108 + GroupTile.below(context),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: items.length,

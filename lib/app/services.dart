@@ -44,7 +44,7 @@ class Services {
     final library = await Library.open(db, where);
     final prefs = Prefs(db);
     await prefs.load();
-    final player = Player(library, prefs, engine ?? JustAudioEngine());
+    final player = Player(library, prefs, engine ?? JustAudioEngine(onSound: AndroidBridge.sound));
     final importer = Importer(library, copyUri: AndroidBridge.copy);
     var version = '1.0.0', build = 1;
     try {

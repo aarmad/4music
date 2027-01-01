@@ -108,6 +108,8 @@ class _AppState extends State<App> {
       supportedLocales: const [Locale('fr')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       scrollBehavior: const _Scroll(),
+      // Les grands textes du téléphone sont suivis, sans sortir des cadres.
+      builder: (_, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),
       home: services == null ? _Start(error: _error, onRetry: _retry) : const Shell(),
     );
     if (services == null) return app;

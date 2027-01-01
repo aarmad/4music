@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +12,7 @@ import '../core/text.dart';
 import '../data/database.dart';
 import '../data/library.dart';
 import '../data/prefs.dart';
+import '../platform/android.dart';
 import '../platform/links.dart';
 import '../update/updater.dart';
 import 'add_page.dart';
@@ -26,6 +28,12 @@ class SettingsPage extends StatelessWidget {
 
   static void show(BuildContext context) => unawaited(openSheet<void>(context, const SettingsPage()));
 
+  /// Celui du téléphone, comme dans les autres applis de musique.
+  static Future<void> _equalizer(BuildContext context) async {
+    final found = await AndroidBridge.equalizer();
+    if (!found && context.mounted) Toast.show(context, 'Ce téléphone n\'a pas d\'égaliseur');
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([context.prefs, context.library]),
@@ -37,6 +45,7 @@ class SettingsPage extends StatelessWidget {
               SettingsCard('Lecture', [
                 SwitchRow('Volume égal', on: prefs.evenVolume, onChanged: (v) => prefs.setFlag('volume_egal', v)),
                 SwitchRow('Continuer après la file', on: prefs.endless, onChanged: (v) => prefs.setFlag('lecture_continue', v)),
+                if (Platform.isAndroid) LinkRow(AppIcons.sliders, 'Égaliseur', '', () => unawaited(_equalizer(context))),
               ]),
               const SizedBox(height: 12),
               SettingsCard('Recherches en ligne', [

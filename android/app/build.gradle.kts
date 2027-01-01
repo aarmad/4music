@@ -45,6 +45,16 @@ android {
         }
     }
 
+    // Flutter n'est fourni que pour les processeurs demandés. Une bibliothèque
+    // seule pour un autre ferait planter l'appli sur celui-là.
+    val asked = (findProperty("target-platform") as String?)?.split(",")
+    val folders = mapOf("android-arm" to "armeabi-v7a", "android-arm64" to "arm64-v8a", "android-x64" to "x86_64")
+    packaging {
+        for ((name, folder) in folders) {
+            if (asked != null && name !in asked) jniLibs.excludes += "lib/$folder/**"
+        }
+    }
+
     buildTypes {
         release {
             // Sans la clé, la version compilée ne peut pas remplacer la vraie.

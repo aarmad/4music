@@ -11,7 +11,7 @@ import 'da.dart';
 enum AppIcons {
   back, down, note, pc, phone, plus, minus, cloud, play, pause, search, downloaded, trash, handle, queue, //
   edit, previous, next, heart, heartFull, shuffle, repeat, repeatOne, moon, gear, more, close, check, disc, artist,
-  clock, sort, volume, mute, addTo, lyrics, chart, folder, image, mix, restore, alert, update, share, expand,
+  clock, sort, volume, mute, addTo, lyrics, chart, folder, image, mix, restore, alert, update, share, expand, sliders,
 }
 
 /// Une forme : un tracé plein, ou un trait épais.
@@ -160,6 +160,12 @@ List<_Shape> _draw(AppIcons icon) => switch (icon) {
       AppIcons.expand => [
           _l('M13.600 4.800h5.600v5.600M18.600 5.400l-5 5', 3.8),
           _l('M10.400 19.200H4.800v-5.600M5.400 18.600l5-5', 3.8, b: true),
+        ],
+      AppIcons.sliders => [
+          for (final x in const [3.8, 10.4, 17.0]) _r(x, 2.4, 3.2, 19.2, 1.6, b: true),
+          _r(2.2, 11.8, 6.4, 6.4, 3.2),
+          _r(8.8, 4.6, 6.4, 6.4, 3.2),
+          _r(15.4, 9.6, 6.4, 6.4, 3.2),
         ],
       AppIcons.share => [_p('M12 2.200a2.200 2.200 0 0 1 1.600.700l4 4a2.200 2.200 0 0 1-3.300 3.200v5.200a2.300 2.300 0 0 1-4.600 0v-5.200a2.200 2.200 0 0 1-3.300-3.200l4-4a2.200 2.200 0 0 1 1.600-.700z'), _r(4.4, 18.6, 15.2, 3.8, 1.9, b: true)],
     };

@@ -131,12 +131,14 @@ void main() {
   });
 
   /// Un parcours : ouvre l'appli à cette taille et passe d'écran en écran.
-  void tour(String name, Size size, double ratio, Future<void> Function(_Tour t) run, {bool empty = false}) => testWidgets(name, (tester) async {
+  void tour(String name, Size size, double ratio, Future<void> Function(_Tour t) run, {bool empty = false, double text = 1}) => testWidgets(name, (tester) async {
         tester.view
           ..physicalSize = size * ratio
           ..devicePixelRatio = ratio;
         if (size.width < 500) tester.view.padding = FakeViewPadding(top: 30 * ratio, bottom: 16 * ratio);
-        tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+        tester.platformDispatcher
+          ..textScaleFactorTestValue = text
+          ..accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
         // Les vraies ombres, pas les aplats des outils d'essai.
         debugDisableShadows = false;
         final problems = <String>[];
@@ -170,7 +172,7 @@ void main() {
         expect(problems, isEmpty, reason: problems.join('\n'));
       });
 
-  tour('telephone', const Size(390, 844), 2, (t) async {
+  Future<void> phone(_Tour t) async {
     final l = t.app.library, tracks = l.tracks;
     final star = tracks.firstWhere((x) => x.title == 'Marée basse');
     await t.shot('accueil');
@@ -271,7 +273,12 @@ void main() {
     openSheet<void>(t.context, const KeysPage());
     await t.shot('cles');
     await t.close();
-  });
+  }
+
+  tour('telephone', const Size(390, 844), 2, phone);
+
+  // Textes agrandis au maximum dans les réglages du téléphone.
+  tour('grands-textes', const Size(390, 844), 2, phone, text: 2);
 
   tour('telephone-vide', const Size(360, 640), 2, empty: true, (t) async {
     await t.shot('accueil');
