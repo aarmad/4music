@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
@@ -189,16 +190,42 @@ class Library extends ChangeNotifier {
     return c != 0 ? c : a.id.compareTo(b.id);
   }
 
-  void _touch() {
+  Timer? _soon;
+  final Stopwatch _told = Stopwatch();
+
+  /// Prévient l'affichage. Ce qui se fait tout seul ([later]) est regroupé :
+  /// dans une grande bibliothèque, tout reclasser à chaque morceau ajouté
+  /// prendrait plus de temps que l'ajout lui-même.
+  void _touch({bool later = false}) {
     _live = null;
     _albums = null;
     _artists = null;
     _views = null;
     _albumOf.clear();
+    final pause = Duration(milliseconds: _all.length < 300 ? 0 : math.min(_all.length, 2000));
+    if (later && _told.isRunning && _told.elapsed < pause) {
+      _soon ??= Timer(pause - _told.elapsed, _tell);
+    } else {
+      _tell();
+    }
+  }
+
+  void _tell() {
+    _soon?.cancel();
+    _soon = null;
+    _told
+      ..reset()
+      ..start();
     notifyListeners();
   }
 
-  Future<void> _reload(Iterable<String> ids) async {
+  @override
+  void dispose() {
+    _soon?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _reload(Iterable<String> ids, {bool later = false}) async {
     final wanted = ids.toSet().toList();
     for (var i = 0; i < wanted.length; i += 500) {
       final part = wanted.sublist(i, i + 500 > wanted.length ? wanted.length : i + 500);
@@ -212,7 +239,7 @@ class Library extends ChangeNotifier {
         if (!seen.contains(id)) _all.remove(id);
       }
     }
-    _touch();
+    _touch(later: later);
   }
 
   // --- Lecture ---------------------------------------------------------------
@@ -484,7 +511,7 @@ class Library extends ChangeNotifier {
       await _resolve(id);
       await _saveClock();
     });
-    await _reload([id]);
+    await _reload([id], later: true);
     work.value++;
     return _all[id]!;
   }
@@ -527,7 +554,7 @@ class Library extends ChangeNotifier {
       }
       await _saveClock();
     });
-    await _reload(list);
+    await _reload(list, later: source != Source.user);
   }
 
   /// Corrige des informations à la main. Une valeur vide efface le champ, une
@@ -605,7 +632,7 @@ class Library extends ChangeNotifier {
       gain: gain == null ? const Value.absent() : Value(gain),
       durationMs: better ? Value(duration.inMilliseconds) : const Value.absent(),
     ));
-    await _reload([id]);
+    await _reload([id], later: true);
   }
 
   /// Range une image et rend son nom. Deux images identiques n'en font qu'une.
@@ -641,7 +668,7 @@ class Library extends ChangeNotifier {
       await _resolve(id);
       await _saveClock();
     });
-    await _reload([id]);
+    await _reload([id], later: source != LyricSource.user);
   }
 
   Future<void> removeLyrics(String id, String source) async {

@@ -81,11 +81,12 @@ List<Track> similar(Library library, List<Track> seeds, {required Set<String> ex
 final _drawn = Expando<({int date, int amount, List<Mix> mixes})>();
 
 /// Mix du jour. Ils changent chaque jour, mais restent les mêmes toute la
-/// journée, même quand une écoute ou un cœur change les goûts.
+/// journée, même quand une écoute ou un cœur change les goûts. Seul un vrai
+/// changement de la bibliothèque, un morceau sur dix, les fait refaire.
 List<Mix> dailyMixes(Library library, {DateTime? today}) {
   final day = today ?? DateTime.now(), date = day.year * 10000 + day.month * 100 + day.day;
   final kept = _drawn[library], amount = library.tracks.length;
-  if (kept != null && kept.date == date && kept.amount == amount) {
+  if (kept != null && kept.date == date && (amount - kept.amount).abs() * 10 <= kept.amount) {
     // Mêmes morceaux, avec leurs infos à jour.
     return [
       for (final m in kept.mixes)

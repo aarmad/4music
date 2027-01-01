@@ -40,7 +40,20 @@ final Map<int, String> _foldTable = {
 
 /// Forme de recherche : minuscules, sans accents, ponctuation réduite à une
 /// espace. « L'Été d'août » devient « l ete d aout ».
+///
+/// Les mêmes noms reviennent à chaque classement et à chaque recherche : leur
+/// forme est gardée en mémoire.
 String fold(String text) {
+  if (text.length > 100) return _fold(text);
+  final known = _memory[text];
+  if (known != null) return known;
+  if (_memory.length >= 30000) _memory.clear();
+  return _memory[text] = _fold(text);
+}
+
+final _memory = <String, String>{};
+
+String _fold(String text) {
   final out = StringBuffer();
   var gap = false;
   for (final rune in text.toLowerCase().runes) {
